@@ -358,6 +358,12 @@ struct ActivityCreationView: View {
 				},
 				onBack: {
 					currentStep = currentStep.previous()
+				},
+				onEditTime: {
+					currentStep = .dateTime
+				},
+				onEditLocation: {
+					currentStep = .location
 				}
 			)
 			.navigationBarBackButtonHidden(

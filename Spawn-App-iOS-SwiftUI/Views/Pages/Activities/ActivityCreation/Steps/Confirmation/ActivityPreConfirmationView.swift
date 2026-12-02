@@ -6,6 +6,9 @@ struct ActivityPreConfirmationView: View {
 	@Environment(\.colorScheme) var colorScheme
 	let onCreateActivity: () -> Void
 	let onBack: (() -> Void)?
+	/// Tapping the time or the place jumps back to that step so it can be changed.
+	var onEditTime: (() -> Void)? = nil
+	var onEditLocation: (() -> Void)? = nil
 
 	// MARK: - Adaptive Colors
 	private var adaptiveBackgroundColor: Color {
@@ -73,14 +76,23 @@ struct ActivityPreConfirmationView: View {
 				.padding(.top, 24)
 
 				// Location and time as one centered line that wraps as a whole
-				// (a non-breaking space keeps "@ 8:30 PM" together)
-				Text(
-					"\(viewModel.selectedLocation?.name ?? "Location TBD") @\u{00A0}\(formatTime(viewModel.selectedDate))"
-				)
-				.font(.onestMedium(size: 20))
-				.foregroundColor(adaptiveSecondaryTextColor)
-				.multilineTextAlignment(.center)
-				.padding(.top, 12)
+				// (a non-breaking space keeps "@ 8:30 PM" together). Each part is tappable.
+				Text(locationAndTimeText)
+					.font(.onestMedium(size: 20))
+					.foregroundColor(adaptiveSecondaryTextColor)
+					.tint(adaptiveSecondaryTextColor)
+					.multilineTextAlignment(.center)
+					.padding(.top, 12)
+					.environment(
+						\.openURL,
+						OpenURLAction { url in
+							switch url.host {
+							case "time": onEditTime?()
+							case "location": onEditLocation?()
+							default: break
+							}
+							return .handled
+						})
 
 				Spacer()
 
@@ -193,6 +205,15 @@ struct ActivityPreConfirmationView: View {
 
 		// Final fallback to default star emoji (should rarely be reached)
 		return "⭐️"
+	}
+
+	/// "Place @ 8:30 PM", where the place and the time link back to their steps (same look as plain text).
+	private var locationAndTimeText: AttributedString {
+		var location = AttributedString(viewModel.selectedLocation?.name ?? "Location TBD")
+		var time = AttributedString(formatTime(viewModel.selectedDate))
+		if onEditLocation != nil { location.link = URL(string: "spawn-edit://location") }
+		if onEditTime != nil { time.link = URL(string: "spawn-edit://time") }
+		return location + AttributedString(" @\u{00A0}") + time
 	}
 
 	private func formatTime(_ date: Date) -> String {
