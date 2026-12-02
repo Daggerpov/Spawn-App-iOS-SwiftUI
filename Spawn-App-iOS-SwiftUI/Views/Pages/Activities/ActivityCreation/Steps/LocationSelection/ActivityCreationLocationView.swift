@@ -675,6 +675,17 @@ struct ActivityCreationLocationView: View {
 	private func confirmMapLocation() {
 		guard CLLocationCoordinate2DIsValid(region.center) else { return }
 
+		// Came back to change something but left the pin on the place picked before: keep that place (its
+		// name and spot) instead of renaming it to the geocoded street address. MapKit settles the restored
+		// map a little off the saved point, so anything within a tenth of the visible map counts as unmoved.
+		if let existing = viewModel.selectedLocation,
+			abs(existing.latitude - region.center.latitude) < region.span.latitudeDelta * 0.1,
+			abs(existing.longitude - region.center.longitude) < region.span.longitudeDelta * 0.1
+		{
+			onNext()
+			return
+		}
+
 		let location = LocationDTO(
 			id: UUID(),
 			name: locationDisplayText.isEmpty ? "Selected Location" : locationDisplayText,
