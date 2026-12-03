@@ -139,10 +139,11 @@ final class ActivityCreationViewModel {
 		}
 	}
 
-	/// Filter selectedFriends to only include friends from the activity type's associatedFriends
+	/// Invite the activity type's friends. Use the type's own list rather than intersecting it with the
+	/// cached friends list: that cache can miss someone who was just added as a friend (and to this type),
+	/// which used to create the activity with nobody invited.
 	private func filterFriendsToActivityType(_ activityType: ActivityTypeDTO) {
-		let activityTypeFriendIds = Set(activityType.associatedFriends.map { $0.id })
-		selectedFriends = selectedFriends.filter { activityTypeFriendIds.contains($0.id) }
+		selectedFriends = activityType.associatedFriends
 	}
 
 	/// Called when user selects/changes an activity type via the UI
@@ -318,10 +319,9 @@ final class ActivityCreationViewModel {
 		switch result {
 		case .success(let friends, _):
 			await MainActor.run {
-				// If an activity type is already selected, filter friends to only those in the activity type
+				// If an activity type is already selected, invite its friends (see filterFriendsToActivityType)
 				if let activityType = selectedActivityType {
-					let activityTypeFriendIds = Set(activityType.associatedFriends.map { $0.id })
-					selectedFriends = friends.filter { activityTypeFriendIds.contains($0.id) }
+					selectedFriends = activityType.associatedFriends
 				} else {
 					selectedFriends = friends
 				}
@@ -423,6 +423,9 @@ final class ActivityCreationViewModel {
 		}
 	}
 
+	/// How far in the past an activity's start time may be (the backend allows a little more)
+	static let startTimeGrace: TimeInterval = 60 * 60
+
 	func validateActivityForm() async {
 		// Check title
 		let trimmedTitle = activity.title?.trimmingCharacters(in: .whitespaces) ?? ""
@@ -455,9 +458,11 @@ final class ActivityCreationViewModel {
 			isLocationValid = hasLocation && hasLocationName && hasCoordinates
 			print("🔍 DEBUG: - Location valid result: \(isLocationValid)")
 
-			// Check if activity time is valid (start time and end time not in the past)
+			// The start can be up to an hour ago (people often post an activity after it started);
+			// the end can't be in the past
 			let now = Date()
-			let isStartTimeValid = activity.startTime == nil || activity.startTime! > now
+			let earliestStart = now.addingTimeInterval(-Self.startTimeGrace)
+			let isStartTimeValid = activity.startTime == nil || activity.startTime! >= earliestStart
 			let isEndTimeValid = activity.endTime == nil || activity.endTime! > now
 
 			print("🔍 DEBUG: - Activity start time: \(activity.startTime?.description ?? "nil")")
@@ -469,12 +474,10 @@ final class ActivityCreationViewModel {
 			isTimeValid = isStartTimeValid && isEndTimeValid
 
 			// Set time validation message
-			if !isStartTimeValid && !isEndTimeValid {
-				timeValidationMessage = "Activity cannot start or end in the past. Please select a future time."
-			} else if !isStartTimeValid {
-				timeValidationMessage = "Activity cannot start in the past. Please select a future time."
+			if !isStartTimeValid {
+				timeValidationMessage = "Pick a start time within the last hour or later."
 			} else if !isEndTimeValid {
-				timeValidationMessage = "Activity cannot end in the past. Please select a future time."
+				timeValidationMessage = "This activity would already be over. Pick a later time or a longer duration."
 			} else {
 				timeValidationMessage = ""
 			}

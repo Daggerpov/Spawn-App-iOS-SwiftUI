@@ -695,7 +695,9 @@ struct ActivityDateTimeView: View {
 					// Step indicators
 					StepIndicatorView(currentStep: 1, totalSteps: 3)
 						.padding(.top, 16)
-
+						// The floating tab bar covers the bottom of this screen, so leave room to scroll
+						// the Next button above it (it was hidden with the custom duration wheel open)
+						.padding(.bottom, 80)
 				}
 			}
 			.keyboardOverlapPadding(keyboardOverlap)
