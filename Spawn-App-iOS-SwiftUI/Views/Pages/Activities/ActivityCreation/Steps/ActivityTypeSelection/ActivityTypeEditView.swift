@@ -200,8 +200,9 @@ struct ActivityTypeEditView: View {
 			Enhanced3DButton(
 				title: "Cancel",
 				backgroundColor: Color.clear,
-				foregroundColor: Color(red: 0.15, green: 0.14, blue: 0.14),
-				borderColor: Color(red: 0.15, green: 0.14, blue: 0.14),
+				// Adaptive, so the outline button stays visible in dark mode
+				foregroundColor: universalAccentColor,
+				borderColor: universalAccentColor,
 				isEnabled: !viewModel.isLoading
 			) {
 				onBack()

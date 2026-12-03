@@ -2,9 +2,14 @@ import SwiftUI
 
 struct AddToActivityTypeView: View {
 	let user: Nameable
+	/// In a sheet there's no tab bar to clear, so Save sits at the bottom of the screen
+	var isPresentedAsSheet: Bool = false
 	@Environment(\.presentationMode) var presentationMode
 	@State private var selectedActivityTypes: Set<UUID> = []
 	@StateObject private var viewModel = AddToActivityTypeViewModel()
+	@State private var showCreateActivityType = false
+	@State private var newActivityTypeDTO = ActivityTypeDTO.createNew()
+	@State private var activityTypeIdsBeforeCreate: Set<UUID> = []
 
 	var body: some View {
 		GeometryReader { geometry in
@@ -68,10 +73,10 @@ struct AddToActivityTypeView: View {
 						.padding(.top, 20)
 					}
 
-					// Save button at bottom
+					// Save button at the bottom, just above the tab bar like the Figma frame
 					saveButton
 						.padding(.horizontal, 16)
-						.padding(.bottom, 100)
+						.padding(.bottom, saveButtonBottomPadding(safeAreaBottom: geometry.safeAreaInsets.bottom))
 				}
 			}
 		}
@@ -79,6 +84,38 @@ struct AddToActivityTypeView: View {
 		.task {
 			await viewModel.loadActivityTypes()
 		}
+		.sheet(
+			isPresented: $showCreateActivityType,
+			onDismiss: {
+				newActivityTypeDTO = ActivityTypeDTO.createNew()
+				Task { await selectNewlyCreatedActivityTypes() }
+			},
+			content: {
+				NavigationStack {
+					ActivityTypeEditView(activityTypeDTO: newActivityTypeDTO) {
+						showCreateActivityType = false
+					}
+				}
+			}
+		)
+	}
+
+	/// After the create sheet closes, reload the types and select the one that was just made,
+	/// so Save adds this friend to it
+	private func selectNewlyCreatedActivityTypes() async {
+		await viewModel.loadActivityTypes(forceRefresh: true)
+		let newIds = Set(viewModel.activityTypes.map(\.id)).subtracting(activityTypeIdsBeforeCreate)
+		selectedActivityTypes.formUnion(newIds)
+	}
+
+	/// Pushed inside a tab, the floating tab bar covers the bottom of this screen. WithTabBarBinding pads
+	/// tab content by 92pt but draws the 72pt bar 80pt up from the bottom (100pt on home-button phones),
+	/// so the bar overlaps the last 60pt (80pt). Keep Save 12pt above it, or 16pt above the bottom in a sheet.
+	private func saveButtonBottomPadding(safeAreaBottom: CGFloat) -> CGFloat {
+		if isPresentedAsSheet { return 16 }
+		let tabBarBottomPadding = safeAreaBottom < 10 ? max(100, safeAreaBottom + 20) : max(80, safeAreaBottom + 20)
+		let tabBarOverlap = tabBarBottomPadding + 72 - 92
+		return tabBarOverlap + 12
 	}
 
 	private var profileSection: some View {
@@ -190,6 +227,11 @@ struct AddToActivityTypeView: View {
 					}
 				)
 			}
+
+			CreateNewActivityTypeCard(onCreateNew: {
+				activityTypeIdsBeforeCreate = Set(viewModel.activityTypes.map(\.id))
+				showCreateActivityType = true
+			})
 		}
 	}
 
@@ -248,14 +290,14 @@ final class AddToActivityTypeViewModel: ObservableObject {
 		self.dataService = dataService ?? DataService.shared
 	}
 
-	func loadActivityTypes() async {
+	func loadActivityTypes(forceRefresh: Bool = false) async {
 		isLoading = true
 		errorMessage = nil
 
 		// Use DataService to fetch activity types
 		let result: DataResult<[ActivityTypeDTO]> = await dataService.read(
 			.activityTypes(userId: userId),
-			cachePolicy: .cacheFirst(backgroundRefresh: true)
+			cachePolicy: forceRefresh ? .apiOnly : .cacheFirst(backgroundRefresh: true)
 		)
 
 		switch result {

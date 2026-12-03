@@ -205,7 +205,8 @@ struct FriendsTabView: View {
 			.sheet(isPresented: $showAddToActivityType) {
 				if let friend = selectedFriend {
 					AddToActivityTypeView(
-						user: friend
+						user: friend,
+						isPresentedAsSheet: true
 					)
 				}
 			}

@@ -202,7 +202,17 @@ struct ActivityTypeFriendSelectionView: View {
 						.frame(width: 27, height: 27)
 						.overlay(
 							Circle()
-								.stroke(Color(red: 0.52, green: 0.49, blue: 0.49), lineWidth: 0.71)
+								// Lighter in dark mode: the light-mode gray almost disappears on the dark background
+								.stroke(
+									Color(
+										UIColor { traits in
+											traits.userInterfaceStyle == .dark
+												? UIColor(white: 0.75, alpha: 1)
+												: UIColor(red: 0.52, green: 0.49, blue: 0.49, alpha: 1)
+										}
+									),
+									lineWidth: 1
+								)
 						)
 				}
 			}
