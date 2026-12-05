@@ -1079,6 +1079,7 @@ final class APIService: IAPIService, @unchecked Sendable {
 						AppLog.error("Failed to save refreshed access token to keychain", category: "API")
 						throw APIError.failedTokenSaving(tokenType: "accessToken")
 					}
+					saveRenewedRefreshToken(from: httpResponse)
 					return "Bearer \(cleanAccessToken)"
 				} else {
 					AppLog.error("Failed to convert access token to data", category: "API")
@@ -1097,6 +1098,24 @@ final class APIService: IAPIService, @unchecked Sendable {
 		}
 
 		throw APIError.failedHTTPRequest(description: "Failed to refresh token - status \(httpResponse.statusCode)")
+	}
+
+	/// The refresh endpoint also sends a renewed refresh token (X-Refresh-Token). Saving it keeps someone who
+	/// uses the app signed in, instead of signing them out when their first refresh token expires. If it can't be
+	/// saved, the current refresh token still works until it expires, so this never fails the request.
+	private func saveRenewedRefreshToken(from response: HTTPURLResponse) {
+		guard
+			let renewed =
+				(response.allHeaderFields["X-Refresh-Token"] as? String
+				?? response.allHeaderFields["x-refresh-token"] as? String)?
+				.replacingOccurrences(of: "Bearer ", with: ""),
+			!renewed.isEmpty,
+			let renewedData = renewed.data(using: .utf8)
+		else { return }
+
+		if !KeychainService.shared.save(key: "refreshToken", data: renewedData) {
+			AppLog.warning("Failed to save renewed refresh token; keeping the current one", category: "API")
+		}
 	}
 
 	fileprivate func retryRequest(request: inout URLRequest, bearerAccessToken: String) async throws -> Data {
