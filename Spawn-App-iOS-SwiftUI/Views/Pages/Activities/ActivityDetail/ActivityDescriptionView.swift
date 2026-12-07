@@ -435,7 +435,7 @@ extension ActivityDescriptionView {
 				}
 			}) {
 				Image(systemName: "paperplane.fill")
-					.foregroundColor(Color.black)
+					.foregroundColor(universalAccentColor)
 			}
 			.padding(.horizontal, 10)
 			.disabled(messageText.isEmpty)  // Disable button when text is empty

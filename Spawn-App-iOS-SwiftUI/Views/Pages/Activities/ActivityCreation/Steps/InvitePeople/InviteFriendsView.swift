@@ -239,7 +239,7 @@ struct IndividualFriendView: View {
 						Text(friend.username ?? "Username")
 							.font(.system(size: 16, weight: .bold))
 					}
-					.foregroundColor(isSelected ? .white : universalAccentColor)
+					.foregroundColor(isSelected ? universalBackgroundColor : universalAccentColor)
 				}
 				.padding(.leading, 8)
 

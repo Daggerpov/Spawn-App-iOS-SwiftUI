@@ -18,6 +18,18 @@ struct ErrorInputField: View {
 		self.isSecure = isSecure
 	}
 
+	@Environment(\.colorScheme) private var colorScheme
+
+	// These fields sit on a fixed light fill, which made the default (white) text and placeholder
+	// invisible in dark mode. Match the other auth input styles: #2C2C2C fill with white text.
+	private var inputBackgroundColor: Color {
+		colorScheme == .dark ? Color(hex: "#2C2C2C") : Color(hex: colorsGrayInput)
+	}
+
+	private var inputTextColor: Color {
+		colorScheme == .dark ? Color(hex: colorsWhite) : Color(red: 0.11, green: 0.11, blue: 0.11)
+	}
+
 	var body: some View {
 		VStack(alignment: .leading, spacing: 8) {
 			// Input field with error styling
@@ -25,16 +37,16 @@ struct ErrorInputField: View {
 				if isSecure {
 					SecureField(placeholder, text: $text)
 						.font(Font.custom("Onest", size: 16).weight(.medium))
-						.foregroundColor(Color(red: 0.11, green: 0.11, blue: 0.11))
+						.foregroundColor(inputTextColor)
 				} else {
 					TextField(placeholder, text: $text)
 						.font(Font.custom("Onest", size: 16).weight(.medium))
-						.foregroundColor(Color(red: 0.11, green: 0.11, blue: 0.11))
+						.foregroundColor(inputTextColor)
 				}
 			}
 			.padding(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
 			.frame(height: 63)
-			.background(Color(hex: colorsGrayInput))
+			.background(inputBackgroundColor)
 			.cornerRadius(16)
 			.overlay(
 				RoundedRectangle(cornerRadius: 16)

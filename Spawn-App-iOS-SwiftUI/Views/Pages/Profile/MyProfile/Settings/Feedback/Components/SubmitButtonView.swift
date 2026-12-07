@@ -23,7 +23,7 @@ struct SubmitButtonView: View {
 			.padding(.vertical, 16)
 			.background(
 				RoundedRectangle(cornerRadius: 12)
-					.fill(universalAccentColor)
+					.fill(universalSecondaryColor)
 					.opacity(message.isEmpty || viewModel.isSubmitting ? 0.6 : 1.0)
 			)
 		}
