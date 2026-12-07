@@ -117,6 +117,12 @@ struct UserProfileView: View {
 				profileViewModel.friendshipStatus = .friends
 			}
 
+			// Mutual friends load alongside the rest of the profile and never block it. Skip the request when
+			// we already know there are none (e.g. opened from a recommended friend row with a zero count).
+			if currentUserId != user.id, (user as? RecommendedFriendUserDTO)?.mutualFriendCount != 0 {
+				Task { await profileViewModel.fetchMutualFriends(otherUserId: user.id) }
+			}
+
 			// Load critical data that's required for the view to render meaningfully
 			// When requestingUserId is provided, profile info will include relationshipStatus
 			// (this eliminates the need for a separate checkFriendshipStatus API call)
@@ -394,6 +400,12 @@ struct UserProfileView: View {
 			friendActionButtons
 				.padding(.horizontal, 25)
 				.padding(.bottom, 4)
+
+			// Friends in common with the signed-in user (hidden until loaded, and on failure)
+			if profileViewModel.friendshipStatus != .themself, !profileViewModel.mutualFriends.isEmpty {
+				MutualFriendsSection(friends: profileViewModel.mutualFriends)
+					.padding(.bottom, 4)
+			}
 
 			// Interests Section with Social Media Icons (read-only for other users)
 			ProfileInterestsView(

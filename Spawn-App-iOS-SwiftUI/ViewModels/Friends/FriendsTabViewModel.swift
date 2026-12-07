@@ -163,7 +163,12 @@ final class FriendsTabViewModel {
 					.filter { $0.relationshipType == UserRelationshipType.incomingFriendRequest }
 					.compactMap { result in
 						guard let friendRequestId = result.friendRequestId else { return nil }
-						return FetchFriendRequestDTO(id: friendRequestId, senderUser: result.user)
+						return FetchFriendRequestDTO(
+							id: friendRequestId,
+							senderUser: result.user,
+							mutualFriendCount: result.mutualFriendCount ?? 0,
+							mutualFriends: result.mutualFriends
+						)
 					}
 
 				self.filteredOutgoingFriendRequests = searchedUserResult.users
@@ -184,7 +189,8 @@ final class FriendsTabViewModel {
 							name: result.user.name,
 							bio: result.user.bio,
 							email: result.user.email,
-							mutualFriendCount: result.mutualFriendCount ?? 0
+							mutualFriendCount: result.mutualFriendCount ?? 0,
+							mutualFriends: result.mutualFriends
 						)
 					}
 

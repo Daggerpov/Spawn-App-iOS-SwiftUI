@@ -38,6 +38,9 @@ final class ProfileViewModel {
 	var profileActivities: [ProfileActivityDTO] = []
 	var isLoadingUserActivities: Bool = false
 
+	/// Friends the signed-in user has in common with this profile's user (empty until loaded, or on failure)
+	var mutualFriends: [MinimalFriendDTO] = []
+
 	// UI state for controlling tab bar visibility (hidden while Edit Profile is open)
 	var isEditingProfile: Bool = false
 
@@ -149,6 +152,23 @@ final class ProfileViewModel {
 		case .failure(let error):
 			self.errorMessage = ErrorFormattingService.shared.formatError(error)
 			self.isLoadingStats = false
+		}
+	}
+
+	/// Loads the full list of mutual friends between the signed-in user and `otherUserId`.
+	/// Failures are silent: the profile just doesn't show the section.
+	func fetchMutualFriends(otherUserId: UUID) async {
+		guard let currentUserId = UserAuthViewModel.shared.spawnUser?.id, currentUserId != otherUserId else {
+			return
+		}
+
+		let result: DataResult<[MinimalFriendDTO]> = await dataService.read(
+			.mutualFriends(userId: currentUserId, otherUserId: otherUserId),
+			cachePolicy: .apiOnly
+		)
+
+		if case .success(let friends, _) = result {
+			self.mutualFriends = friends
 		}
 	}
 

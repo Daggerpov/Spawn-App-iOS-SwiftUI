@@ -111,5 +111,13 @@ extension MinimalFriendDTO {
 		profilePicture: "Jamie_Brooks_pfp"
 	)
 
+	/// No profile picture, to exercise the placeholder avatar
+	static let taylorReed: MinimalFriendDTO = MinimalFriendDTO(
+		id: UUID(uuidString: "AF033004-0579-7662-BE30-3F08B2494EAB") ?? UUID(),
+		username: "taylorreed",
+		name: "Taylor Reed",
+		profilePicture: nil
+	)
+
 	static let mockUsers: [MinimalFriendDTO] = [alexRivera, samCarter, jamieBrooks]
 }

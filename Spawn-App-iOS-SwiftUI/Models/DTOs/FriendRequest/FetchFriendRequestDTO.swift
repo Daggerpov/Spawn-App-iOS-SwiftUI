@@ -16,11 +16,29 @@ struct FetchFriendRequestDTO: Identifiable, Codable, Hashable, Sendable {
 	var id: UUID
 	var senderUser: BaseUserDTO
 	var mutualFriendCount: Int?
+	/// Up to 3 preview mutual friends. Missing on older servers, so it decodes to an empty array.
+	var mutualFriends: [MinimalFriendDTO] = []
 
-	init(id: UUID = UUID(), senderUser: BaseUserDTO, mutualFriendCount: Int? = 0) {
+	enum CodingKeys: String, CodingKey {
+		case id, senderUser, mutualFriendCount, mutualFriends
+	}
+
+	init(from decoder: Decoder) throws {
+		let container = try decoder.container(keyedBy: CodingKeys.self)
+		id = try container.decode(UUID.self, forKey: .id)
+		senderUser = try container.decode(BaseUserDTO.self, forKey: .senderUser)
+		mutualFriendCount = try container.decodeIfPresent(Int.self, forKey: .mutualFriendCount)
+		mutualFriends = try container.decodeIfPresent([MinimalFriendDTO].self, forKey: .mutualFriends) ?? []
+	}
+
+	init(
+		id: UUID = UUID(), senderUser: BaseUserDTO, mutualFriendCount: Int? = 0,
+		mutualFriends: [MinimalFriendDTO] = []
+	) {
 		self.id = id
 		self.senderUser = senderUser
 		self.mutualFriendCount = mutualFriendCount
+		self.mutualFriends = mutualFriends
 	}
 }
 
@@ -31,7 +49,8 @@ extension FetchFriendRequestDTO {
 		FetchFriendRequestDTO(
 			id: UUID(),
 			senderUser: BaseUserDTO.samCarter,
-			mutualFriendCount: 2
+			mutualFriendCount: 2,
+			mutualFriends: [.alexRivera, .jamieBrooks]
 		),
 	]
 

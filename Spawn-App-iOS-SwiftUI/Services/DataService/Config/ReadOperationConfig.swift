@@ -53,6 +53,9 @@ enum DataType {
 	/// Sent friend requests from a user
 	case sentFriendRequests(userId: UUID)
 
+	/// Full list of friends that `userId` and `otherUserId` have in common (not cached, bare array)
+	case mutualFriends(userId: UUID, otherUserId: UUID)
+
 	// MARK: - Profile
 
 	/// User profile statistics
@@ -179,6 +182,8 @@ enum DataType {
 			return "users/filtered/\(userId)?searchQuery=\(encoded)"
 		case .recentlySpawnedWith(let userId):
 			return "users/\(userId)/recent-users"
+		case .mutualFriends(let userId, let otherUserId):
+			return "users/\(userId)/mutual-friends/\(otherUserId)"
 		}
 	}
 
@@ -248,6 +253,8 @@ enum DataType {
 			return "filteredUsers_\(userId)_\(query.hashValue)"
 		case .recentlySpawnedWith(let userId):
 			return "recentlySpawnedWith_\(userId)"
+		case .mutualFriends(let userId, let otherUserId):
+			return "mutualFriends_\(userId)_\(otherUserId)"
 		}
 	}
 
@@ -374,6 +381,8 @@ enum DataType {
 			return "Filtered Users"
 		case .recentlySpawnedWith:
 			return "Recently Spawned With"
+		case .mutualFriends:
+			return "Mutual Friends"
 		}
 	}
 }

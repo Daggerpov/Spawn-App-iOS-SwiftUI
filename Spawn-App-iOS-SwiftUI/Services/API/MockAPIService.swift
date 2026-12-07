@@ -179,6 +179,11 @@ final class MockAPIService: IAPIService, @unchecked Sendable {
 			return filteredUsers as! T
 		}
 
+		// Mutual friends between two users: users/{userId}/mutual-friends/{otherUserId}
+		if url.absoluteString.contains("/mutual-friends/") {
+			return [MinimalFriendDTO.alexRivera, .samCarter, .jamieBrooks, .taylorReed] as! T
+		}
+
 		// fetchFilteredResults() - for users/filtered/{userId}?searchQuery= endpoint, expects a SearchedUserResult
 		if url.absoluteString.contains("users/filtered/") {
 			let requestingUserId = UUID(uuidString: url.lastPathComponent)

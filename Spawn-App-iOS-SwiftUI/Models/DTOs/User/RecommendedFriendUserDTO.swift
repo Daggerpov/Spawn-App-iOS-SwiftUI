@@ -22,6 +22,29 @@ struct RecommendedFriendUserDTO: Identifiable, Codable, Hashable, Nameable, Send
 	var sharedActivitiesCount: Int?
 	var relationshipStatus: UserRelationshipType?
 	var pendingFriendRequestId: UUID?
+	/// Up to 3 preview entries of the mutual friends (the back-end sends `mutualFriendCount` for the total).
+	/// Missing on older servers, so it decodes to an empty array.
+	var mutualFriends: [MinimalFriendDTO] = []
+
+	enum CodingKeys: String, CodingKey {
+		case id, username, profilePicture, name, bio, email, mutualFriendCount, sharedActivitiesCount
+		case relationshipStatus, pendingFriendRequestId, mutualFriends
+	}
+
+	init(from decoder: Decoder) throws {
+		let container = try decoder.container(keyedBy: CodingKeys.self)
+		id = try container.decode(UUID.self, forKey: .id)
+		username = try container.decodeIfPresent(String.self, forKey: .username)
+		profilePicture = try container.decodeIfPresent(String.self, forKey: .profilePicture)
+		name = try container.decodeIfPresent(String.self, forKey: .name)
+		bio = try container.decodeIfPresent(String.self, forKey: .bio)
+		email = try container.decodeIfPresent(String.self, forKey: .email)
+		mutualFriendCount = try container.decodeIfPresent(Int.self, forKey: .mutualFriendCount)
+		sharedActivitiesCount = try container.decodeIfPresent(Int.self, forKey: .sharedActivitiesCount)
+		relationshipStatus = try container.decodeIfPresent(UserRelationshipType.self, forKey: .relationshipStatus)
+		pendingFriendRequestId = try container.decodeIfPresent(UUID.self, forKey: .pendingFriendRequestId)
+		mutualFriends = try container.decodeIfPresent([MinimalFriendDTO].self, forKey: .mutualFriends) ?? []
+	}
 
 	init(
 		id: UUID,
@@ -33,7 +56,8 @@ struct RecommendedFriendUserDTO: Identifiable, Codable, Hashable, Nameable, Send
 		mutualFriendCount: Int? = 0,
 		sharedActivitiesCount: Int? = 0,
 		relationshipStatus: UserRelationshipType? = .recommendedFriend,
-		pendingFriendRequestId: UUID? = nil
+		pendingFriendRequestId: UUID? = nil,
+		mutualFriends: [MinimalFriendDTO] = []
 	) {
 		self.id = id
 		self.username = username
@@ -45,6 +69,7 @@ struct RecommendedFriendUserDTO: Identifiable, Codable, Hashable, Nameable, Send
 		self.sharedActivitiesCount = sharedActivitiesCount
 		self.relationshipStatus = relationshipStatus
 		self.pendingFriendRequestId = pendingFriendRequestId
+		self.mutualFriends = mutualFriends
 	}
 }
 
@@ -69,7 +94,9 @@ extension RecommendedFriendUserDTO {
 			profilePicture: "Sam_Carter_pfp",
 			name: "Sam Carter",
 			bio: "This is my bio.",
-			email: "sam@example.com"
+			email: "sam@example.com",
+			mutualFriendCount: 4,
+			mutualFriends: [.alexRivera, .jamieBrooks, .taylorReed]
 		)
 	}()
 
@@ -80,8 +107,9 @@ extension RecommendedFriendUserDTO {
 		name: "Jamie Brooks",
 		bio: "This is my bio.",
 		email: "jamieBrooks@gmail.com",
-		mutualFriendCount: 0,
-		sharedActivitiesCount: 3
+		mutualFriendCount: 2,
+		sharedActivitiesCount: 3,
+		mutualFriends: [.alexRivera, .samCarter]
 	)
 
 	static let mockUsers: [RecommendedFriendUserDTO] = {
