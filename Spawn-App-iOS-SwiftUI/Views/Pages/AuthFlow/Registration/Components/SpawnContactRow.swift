@@ -51,7 +51,7 @@ struct SpawnContactRow: View {
 					if isAdded {
 						Image(systemName: "checkmark")
 							.font(.system(size: 14, weight: .bold))
-							.foregroundColor(.white)
+							.foregroundColor(universalBackgroundColor)
 							.transition(.scale.combined(with: .opacity))
 					} else {
 						Text("Add +")
@@ -59,7 +59,7 @@ struct SpawnContactRow: View {
 							.transition(.scale.combined(with: .opacity))
 					}
 				}
-				.foregroundColor(isAdded ? .white : .gray)
+				.foregroundColor(isAdded ? universalBackgroundColor : .gray)
 				.padding(12)
 				.background(
 					RoundedRectangle(cornerRadius: 8)

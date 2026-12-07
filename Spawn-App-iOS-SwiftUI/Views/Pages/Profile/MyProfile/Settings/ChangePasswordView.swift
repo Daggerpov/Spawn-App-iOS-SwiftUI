@@ -168,7 +168,7 @@ struct ChangePasswordView: View {
 						.foregroundColor(.white)
 						.frame(maxWidth: .infinity)
 						.padding()
-						.background(universalAccentColor)
+						.background(universalSecondaryColor)
 						.cornerRadius(10)
 				}
 			}
