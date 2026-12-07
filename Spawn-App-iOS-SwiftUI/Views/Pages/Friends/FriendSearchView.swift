@@ -298,42 +298,46 @@ struct FriendRowView: View {
 			.padding(.bottom, 4)
 			.shadow(color: .black.opacity(0.25), radius: 2, x: 0, y: 2)
 
-			// Navigation link for name and username
-			NavigationLink(destination: UserProfileView(user: userForProfile)) {
-				VStack(alignment: .leading, spacing: 4) {
-					// Works with user, friend, or recommendedFriend
-					if let user = user {
-						Text(FormatterService.shared.formatName(user: user))
-							.font(.onestSemiBold(size: 14))
-							.foregroundColor(universalAccentColor)
-						Text("@\(user.username ?? "username")")
-							.font(.onestRegular(size: 12))
-							.foregroundColor(Color.gray)
-					} else if let friend = friend {
-						Text(FormatterService.shared.formatName(user: friend))
-							.font(.onestSemiBold(size: 14))
-							.foregroundColor(universalAccentColor)
-						Text("@\(friend.username ?? "username")")
-							.font(.onestRegular(size: 12))
-							.foregroundColor(Color.gray)
-					} else if let recommendedFriend = recommendedFriend {
-						Text(FormatterService.shared.formatName(user: recommendedFriend))
-							.font(.onestSemiBold(size: 14))
-							.foregroundColor(universalAccentColor)
-						Text("@\(recommendedFriend.username ?? "username")")
-							.font(.onestRegular(size: 12))
-							.foregroundColor(Color.gray)
-						// Show mutual friends count if available
-						if let mutualCount = recommendedFriend.mutualFriendCount, mutualCount > 0 {
-							Text("\(mutualCount) mutual friend\(mutualCount == 1 ? "" : "s")")
+			// Name and username link to the profile; the mutual friends row sits below it as a sibling so its
+			// avatars can have their own profile links
+			VStack(alignment: .leading, spacing: 4) {
+				NavigationLink(destination: UserProfileView(user: userForProfile)) {
+					VStack(alignment: .leading, spacing: 4) {
+						// Works with user, friend, or recommendedFriend
+						if let user = user {
+							Text(FormatterService.shared.formatName(user: user))
+								.font(.onestSemiBold(size: 14))
+								.foregroundColor(universalAccentColor)
+							Text("@\(user.username ?? "username")")
+								.font(.onestRegular(size: 12))
+								.foregroundColor(Color.gray)
+						} else if let friend = friend {
+							Text(FormatterService.shared.formatName(user: friend))
+								.font(.onestSemiBold(size: 14))
+								.foregroundColor(universalAccentColor)
+							Text("@\(friend.username ?? "username")")
+								.font(.onestRegular(size: 12))
+								.foregroundColor(Color.gray)
+						} else if let recommendedFriend = recommendedFriend {
+							Text(FormatterService.shared.formatName(user: recommendedFriend))
+								.font(.onestSemiBold(size: 14))
+								.foregroundColor(universalAccentColor)
+							Text("@\(recommendedFriend.username ?? "username")")
 								.font(.onestRegular(size: 12))
 								.foregroundColor(Color.gray)
 						}
 					}
+					.padding(.leading, 8)
 				}
-				.padding(.leading, 8)
+				.buttonStyle(PlainButtonStyle())
+
+				if let recommendedFriend = recommendedFriend, let mutualCount = recommendedFriend.mutualFriendCount,
+					mutualCount > 0
+				{
+					MutualFriendsRow(count: mutualCount, friends: recommendedFriend.mutualFriends)
+						.padding(.leading, 8)
+				}
 			}
-			.buttonStyle(PlainButtonStyle())
 
 			Spacer()
 
