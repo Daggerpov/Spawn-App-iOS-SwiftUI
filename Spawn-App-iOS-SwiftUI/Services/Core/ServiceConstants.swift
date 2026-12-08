@@ -19,7 +19,7 @@ struct ServiceConstants {
 		// First try to get a share code from the backend
 		// For now, fall back to UUID-based sharing until share codes are implemented
 		guard let url = URL(string: "\(URLs.shareBase)/activity/\(activityId.uuidString)") else {
-			return URL(string: "https://spawnapp.com")!
+			return URL(string: URLs.shareBase)!
 		}
 		return url
 	}
@@ -28,7 +28,7 @@ struct ServiceConstants {
 		// First try to get a share code from the backend
 		// For now, fall back to UUID-based sharing until share codes are implemented
 		guard let url = URL(string: "\(URLs.shareBase)/profile/\(userId.uuidString)") else {
-			return URL(string: "https://spawnapp.com")!
+			return URL(string: URLs.shareBase)!
 		}
 		return url
 	}

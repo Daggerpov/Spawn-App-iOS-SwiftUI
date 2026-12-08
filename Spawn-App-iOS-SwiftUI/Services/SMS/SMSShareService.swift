@@ -57,11 +57,12 @@ final class SMSShareService: NSObject, ObservableObject {
 		let invitationMessage =
 			"\(creatorFirstName) has invited you to \(activityTitle) \(timeUntil.lowercased()) @ \(locationName)."
 
-		// App install CTA with App Store link instead of activity link
 		let appInstallCTA =
 			"See this activity and its chats on Spawn to stay in the loop. \n\nIt's never been easier to be spontaneous. Join your friends today!"
 
-		return "\(AppStoreLinks.appStoreURL)\n\n\(invitationMessage)\n\n\(appInstallCTA)"
+		// The activity link opens the activity in Spawn, or getspawn.com with the right store (App Store or
+		// Google Play) for friends who don't have the app yet, and it previews as the activity in Messages.
+		return "\(shareURL.absoluteString)\n\n\(invitationMessage)\n\n\(appInstallCTA)"
 	}
 
 	// MARK: - Message Composition

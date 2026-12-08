@@ -75,7 +75,13 @@ final class DeepLinkManager: ObservableObject {
 			return .unknown
 		}
 
-		let type = pathComponents[0]
+		// /a/{code} and /p/{code} are short forms of /activity/{code} and /profile/{code} (see the AASA file).
+		let type: String
+		switch pathComponents[0] {
+		case "a": type = "activity"
+		case "p": type = "profile"
+		default: type = pathComponents[0]
+		}
 		let identifier = pathComponents[1]
 
 		if type == "activity" {
@@ -110,63 +116,12 @@ final class DeepLinkManager: ObservableObject {
 			"🔗 DeepLinkManager: Parsing custom URL scheme with host: \(host), path components: \(pathComponents)",
 			category: "DeepLink")
 
-		// Custom URL scheme format: spawn://activity/{activityId} or spawn://profile/{profileId}
-		if host == "activity" {
-			// Host-based format: spawn://activity/{activityId}
-			let activityIdString = pathComponents.first
-
-			if let activityIdString = activityIdString,
-				let activityId = UUID(uuidString: activityIdString)
-			{
-				return .activity(activityId)
-			} else {
-				AppLog.warning(
-					"❌ DeepLinkManager: Failed to parse custom URL scheme activity ID from: \(activityIdString ?? "nil")",
-					category: "DeepLink"
-				)
-			}
-		} else if host == "profile" {
-			// Host-based format: spawn://profile/{profileId}
-			let profileIdString = pathComponents.first
-
-			if let profileIdString = profileIdString,
-				let profileId = UUID(uuidString: profileIdString)
-			{
-				return .profile(profileId)
-			} else {
-				AppLog.warning(
-					"❌ DeepLinkManager: Failed to parse custom URL scheme profile ID from: \(profileIdString ?? "nil")",
-					category: "DeepLink"
-				)
-			}
-		} else if pathComponents.count >= 2 {
-			let type = pathComponents[0]
-			let idString = pathComponents[1]
-
-			if type == "activity" {
-				if let activityId = UUID(uuidString: idString) {
-					return .activity(activityId)
-				} else {
-					AppLog.warning(
-						"❌ DeepLinkManager: Failed to parse custom URL scheme path activity ID from: \(idString)",
-						category: "DeepLink")
-				}
-			} else if type == "profile" {
-				if let profileId = UUID(uuidString: idString) {
-					return .profile(profileId)
-				} else {
-					AppLog.warning(
-						"❌ DeepLinkManager: Failed to parse custom URL scheme path profile ID from: \(idString)",
-						category: "DeepLink")
-				}
-			}
-		}
-
-		AppLog.warning(
-			"❌ DeepLinkManager: Invalid custom URL scheme format - expected spawn://activity/{activityId} or spawn://profile/{profileId}",
-			category: "DeepLink"
-		)
-		return .unknown
+		// spawn://activity/{id or share code} and spawn://profile/{id or share code} (getspawn.com's
+		// "Open in Spawn" button sends share codes), or the path form spawn://<anything>/activity/{id}.
+		// Both resolve exactly like the matching https://getspawn.com link.
+		let linkTypes: Set<String> = ["activity", "profile", "a", "p"]
+		let components = linkTypes.contains(host) ? [host] + pathComponents : pathComponents
+		return parseUniversalLink(pathComponents: components)
 	}
 
 	// MARK: - Deep Link Processing
