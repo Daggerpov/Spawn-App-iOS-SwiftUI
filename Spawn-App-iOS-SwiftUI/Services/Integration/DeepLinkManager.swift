@@ -8,6 +8,54 @@ enum DeepLinkType: Equatable {
 	case unknown
 }
 
+// MARK: - Deep Link Failure
+/// Why a link couldn't be opened, with the wording shown to the user. Share-code links and UUID links
+/// both report through this, so a deleted target and a bad connection read the same either way.
+enum DeepLinkFailure: Equatable {
+	enum Target: String {
+		case activity
+		case profile
+	}
+
+	/// The activity or profile was deleted, or the code doesn't exist.
+	case unavailable(Target)
+	/// Anything that could work on a retry: no connection, a timeout, a server error.
+	case network
+
+	var title: String {
+		switch self {
+		case .unavailable(let target): return "Unable to open \(target.rawValue)"
+		case .network: return "Unable to open link"
+		}
+	}
+
+	var message: String {
+		switch self {
+		case .unavailable(let target): return "This \(target.rawValue) is no longer available"
+		case .network: return "Couldn't open that link. Check your connection and try again."
+		}
+	}
+
+	/// Maps an error from loading a linked activity or profile by id. Only "doesn't exist" answers (a 404, or the
+	/// back-end's empty reply for a deleted activity) count as deleted; everything else is treated as retryable.
+	static func from(_ error: Error, target: Target) -> DeepLinkFailure {
+		if case DataServiceError.apiFailed(let underlying) = error {
+			return from(underlying, target: target)
+		}
+		if let apiError = error as? APIError {
+			switch apiError {
+			case .invalidStatusCode(let statusCode) where statusCode == 404 || statusCode == 410:
+				return .unavailable(target)
+			case .failedJSONParsing, .invalidData, .validationError:
+				return .unavailable(target)
+			default:
+				return .network
+			}
+		}
+		return .network
+	}
+}
+
 // MARK: - Deep Link Manager
 @MainActor
 final class DeepLinkManager: ObservableObject {
@@ -19,6 +67,13 @@ final class DeepLinkManager: ObservableObject {
 	@Published var shouldShowProfile = false
 	@Published var profileToShow: UUID?
 
+	/// Hosts whose https links open in the app (both are in the app's associated domains).
+	private static let universalLinkHosts: Set<String> = ["getspawn.com", "www.getspawn.com"]
+
+	private static func isUniversalLink(_ url: URL) -> Bool {
+		url.scheme == "https" && universalLinkHosts.contains((url.host ?? "").lowercased())
+	}
+
 	private init() {}
 
 	// MARK: - URL Handling
@@ -26,7 +81,7 @@ final class DeepLinkManager: ObservableObject {
 		AppLog.debug("🔗 DeepLinkManager: Handling incoming URL: \(url.absoluteString)", category: "DeepLink")
 
 		// Handle both custom URL schemes (spawn://) and Universal Links (https://)
-		guard url.scheme == "spawn" || (url.scheme == "https" && url.host == "getspawn.com") else {
+		guard url.scheme == "spawn" || Self.isUniversalLink(url) else {
 			AppLog.warning(
 				"❌ DeepLinkManager: Invalid URL scheme or host: \(url.scheme ?? "nil")://\(url.host ?? "nil")",
 				category: "DeepLink")
@@ -48,7 +103,7 @@ final class DeepLinkManager: ObservableObject {
 		)
 
 		// Handle Universal Links: https://getspawn.com/activity/{activityId} or https://getspawn.com/profile/{profileId}
-		if url.scheme == "https" && host == "getspawn.com" {
+		if Self.isUniversalLink(url) {
 			return parseUniversalLink(pathComponents: pathComponents)
 		}
 
@@ -201,11 +256,23 @@ final class DeepLinkManager: ObservableObject {
 
 	// MARK: - Share Code Resolution
 	private func resolveActivityShareCode(shareCode: String) {
-		AppLog.debug("🔗 DeepLinkManager: Resolving activity share code: \(shareCode)", category: "DeepLink")
+		resolveShareCode(shareCode, target: .activity)
+	}
 
-		let urlString = "\(ServiceConstants.URLs.apiBase)share/activity/\(shareCode)"
+	private func resolveProfileShareCode(shareCode: String) {
+		resolveShareCode(shareCode, target: .profile)
+	}
+
+	/// Looks a share code up on the public share endpoint (which also accepts a raw UUID), then opens the link
+	/// like a UUID link. A deleted or unknown target, or a failed request, shows a message instead of nothing.
+	private func resolveShareCode(_ shareCode: String, target: DeepLinkFailure.Target) {
+		AppLog.debug("🔗 DeepLinkManager: Resolving \(target.rawValue) share code: \(shareCode)", category: "DeepLink")
+
+		let urlString = "\(ServiceConstants.URLs.apiBase)share/\(target.rawValue)/\(shareCode)"
 		guard let url = URL(string: urlString) else {
-			AppLog.warning("❌ DeepLinkManager: Invalid URL for activity share code: \(shareCode)", category: "DeepLink")
+			AppLog.warning(
+				"❌ DeepLinkManager: Invalid URL for \(target.rawValue) share code: \(shareCode)", category: "DeepLink")
+			showFailure(.unavailable(target))
 			return
 		}
 
@@ -215,53 +282,43 @@ final class DeepLinkManager: ObservableObject {
 
 		Task { [weak self] in
 			do {
-				let (data, _) = try await URLSession.shared.data(for: request)
-				guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-					let activityIdString = json["id"] as? String,
-					let activityId = UUID(uuidString: activityIdString)
-				else {
+				let (data, response) = try await URLSession.shared.data(for: request)
+				let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+				guard statusCode == 200 else {
 					AppLog.warning(
-						"❌ DeepLinkManager: Failed to resolve activity share code: \(shareCode)", category: "DeepLink")
+						"❌ DeepLinkManager: \(target.rawValue) share code \(shareCode) returned HTTP \(statusCode)",
+						category: "DeepLink")
+					// 404 (deleted or unknown code) and 400 (malformed code) can't be fixed by retrying.
+					self?.showFailure(statusCode == 404 || statusCode == 400 ? .unavailable(target) : .network)
 					return
 				}
-				self?.processPendingDeepLink(.activity(activityId))
+				guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+					let idString = json["id"] as? String,
+					let id = UUID(uuidString: idString)
+				else {
+					AppLog.warning(
+						"❌ DeepLinkManager: Failed to resolve \(target.rawValue) share code: \(shareCode)",
+						category: "DeepLink")
+					self?.showFailure(.unavailable(target))
+					return
+				}
+				self?.processPendingDeepLink(target == .activity ? .activity(id) : .profile(id))
 			} catch {
 				AppLog.warning(
-					"❌ DeepLinkManager: Network error resolving activity share code: \(error)", category: "DeepLink")
+					"❌ DeepLinkManager: Network error resolving \(target.rawValue) share code: \(error)",
+					category: "DeepLink")
+				self?.showFailure(.network)
 			}
 		}
 	}
 
-	private func resolveProfileShareCode(shareCode: String) {
-		AppLog.debug("🔗 DeepLinkManager: Resolving profile share code: \(shareCode)", category: "DeepLink")
-
-		let urlString = "\(ServiceConstants.URLs.apiBase)share/profile/\(shareCode)"
-		guard let url = URL(string: urlString) else {
-			AppLog.warning("❌ DeepLinkManager: Invalid URL for profile share code: \(shareCode)", category: "DeepLink")
-			return
-		}
-
-		var request = URLRequest(url: url)
-		request.httpMethod = "GET"
-		request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-
-		Task { [weak self] in
-			do {
-				let (data, _) = try await URLSession.shared.data(for: request)
-				guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-					let profileIdString = json["id"] as? String,
-					let profileId = UUID(uuidString: profileIdString)
-				else {
-					AppLog.warning(
-						"❌ DeepLinkManager: Failed to resolve profile share code: \(shareCode)", category: "DeepLink")
-					return
-				}
-				self?.processPendingDeepLink(.profile(profileId))
-			} catch {
-				AppLog.warning(
-					"❌ DeepLinkManager: Network error resolving profile share code: \(error)", category: "DeepLink")
-			}
-		}
+	/// Tells the user a link couldn't be opened (shown by the in-app banner overlay in ContentView).
+	func showFailure(_ failure: DeepLinkFailure) {
+		InAppNotificationManager.shared.showNotification(
+			title: failure.title,
+			message: failure.message,
+			type: .error
+		)
 	}
 
 	// MARK: - State Management

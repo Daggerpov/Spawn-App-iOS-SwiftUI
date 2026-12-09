@@ -14,10 +14,14 @@ struct ServiceConstants {
 			"https://doc-hosting.flycricket.io/spawn-privacy-policy/8f254bc3-3403-4928-8353-f1f787ed6eec/privacy"
 	}
 
+	// MARK: - App Invite
+	/// Text for the "Invite friends to Spawn" share sheet. getspawn.com sends each friend to their own store.
+	static let inviteFriendsShareText =
+		"I'm using Spawn to make spontaneous plans with friends. Get it here: \(URLs.shareBase)"
+
 	// MARK: - Share URL Generation
 	static func generateActivityShareURL(for activityId: UUID) -> URL {
-		// First try to get a share code from the backend
-		// For now, fall back to UUID-based sharing until share codes are implemented
+		// UUID link, used when a share code can't be fetched. getspawn.com and the back-end resolve UUIDs too.
 		guard let url = URL(string: "\(URLs.shareBase)/activity/\(activityId.uuidString)") else {
 			return URL(string: URLs.shareBase)!
 		}
@@ -25,8 +29,7 @@ struct ServiceConstants {
 	}
 
 	static func generateProfileShareURL(for userId: UUID) -> URL {
-		// First try to get a share code from the backend
-		// For now, fall back to UUID-based sharing until share codes are implemented
+		// UUID link, used when a share code can't be fetched. getspawn.com and the back-end resolve UUIDs too.
 		guard let url = URL(string: "\(URLs.shareBase)/profile/\(userId.uuidString)") else {
 			return URL(string: URLs.shareBase)!
 		}

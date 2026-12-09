@@ -479,7 +479,8 @@ extension ActivityCardPopupView {
 				.font(.onestSemiBold(size: 32))
 				.foregroundColor(.white)
 			Text(
-				FormatterService.shared.timeUntil(activity.startTime, endDate: activity.endTime) + " • "
+				FormatterService.shared.timeUntil(
+					activity.startTime, endDate: activity.endTime, isExpired: activity.isExpired == true) + " • "
 					+ viewModel.getDisplayString(activityInfoType: .time)
 			)
 			.font(.onestSemiBold(size: 15))

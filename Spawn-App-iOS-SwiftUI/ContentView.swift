@@ -368,10 +368,8 @@ struct ContentView: View {
 	private func handleDeepLinkActivity(_ activityId: UUID) {
 		print("🎯 ContentView: Handling deep link for activity: \(activityId)")
 
-		// Register user as invited to this activity if authenticated
-		if UserAuthViewModel.shared.isLoggedIn {
-			registerUserAsInvitedToActivity(activityId)
-		}
+		// Joining (and the "You're invited!" toast) happens in ActivityFeedView once the activity is loaded, so
+		// ended activities, the host and people already in it are skipped.
 
 		// Switch to home tab to show the activity in feed
 		selectedTabsEnum = .home
@@ -392,51 +390,15 @@ struct ContentView: View {
 		deepLinkManager.clearPendingDeepLink()
 	}
 
-	private func registerUserAsInvitedToActivity(_ activityId: UUID) {
-		guard let currentUser = UserAuthViewModel.shared.spawnUser else {
-			print("❌ ContentView: Cannot register invitation - user not authenticated")
-			return
-		}
-
-		print("🎯 ContentView: Registering user \(currentUser.id) as invited to activity \(activityId)")
-
-		// Call backend API to register the user as invited to this activity
-		Task {
-			do {
-				let url = URL(
-					string:
-						"\(ServiceConstants.URLs.apiBase)activities/\(activityId.uuidString)/invite/\(currentUser.id.uuidString)"
-				)!
-
-				var request = URLRequest(url: url)
-				request.httpMethod = "POST"
-				request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-
-				let (_, response) = try await URLSession.shared.data(for: request)
-
-				if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
-					// Show success notification
-					Task { @MainActor in
-						InAppNotificationManager.shared.showNotification(
-							title: "You're invited!",
-							message: "You've been added to this activity. Check it out!",
-							type: .success,
-							duration: 4.0
-						)
-					}
-				} else {
-					print(
-						"❌ ContentView: Failed to register user as invited - HTTP \(String(describing: (response as? HTTPURLResponse)?.statusCode))"
-					)
-				}
-			} catch {
-				print("❌ ContentView: Error registering user as invited: \(error)")
-			}
-		}
-	}
-
 	private func handleDeepLinkProfile(_ profileId: UUID) {
 		print("🎯 ContentView: Handling deep link for profile: \(profileId)")
+
+		// Your own profile link opens your Profile tab, not a copy of yourself in the Friends tab
+		if profileId == user.id {
+			selectedTabsEnum = .profile
+			deepLinkManager.clearPendingDeepLink()
+			return
+		}
 
 		// Switch to friends tab to show the profile
 		selectedTabsEnum = .friends

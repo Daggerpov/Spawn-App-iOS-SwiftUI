@@ -270,15 +270,36 @@ struct ActivityFeedView: View {
 				print("🔄 ActivityFeedView: Activity not in current feed, fetching from API")
 				let dataService = DataService.shared
 
-				// Use DataService to fetch activity with autoJoin
+				// Look the activity up first without joining: an ended activity opens read-only, and the host or
+				// someone already going doesn't need to be added.
 				let result: DataResult<FullFeedActivityDTO> = await dataService.read(
-					.activity(activityId: activityId, requestingUserId: user.id, autoJoin: true),
+					.activity(activityId: activityId, requestingUserId: user.id, autoJoin: false),
 					cachePolicy: .apiOnly  // Always fetch latest for deep links
 				)
 
 				// Handle the result
 				switch result {
-				case .success(let activity, source: _):
+				case .success(var activity, source: _):
+					let isEnded = activity.isExpired == true
+					let alreadyIn =
+						activity.isSelfOwned == true || activity.creatorUser.id == user.id
+						|| activity.participationStatus == .participating
+					var didJoin = false
+
+					if !isEnded && !alreadyIn {
+						let joinResult: DataResult<FullFeedActivityDTO> = await dataService.read(
+							.activity(activityId: activityId, requestingUserId: user.id, autoJoin: true),
+							cachePolicy: .apiOnly
+						)
+						if case .success(let joinedActivity, source: _) = joinResult {
+							activity = joinedActivity
+							didJoin = true
+						} else {
+							// Full, or the join request failed: still show the activity so they can try Spawn In!
+							print("⚠️ ActivityFeedView: Couldn't auto-join deep linked activity \(activityId)")
+						}
+					}
+
 					await MainActor.run {
 						// Ensure we're setting all required state atomically
 						activityInPopup = activity
@@ -288,6 +309,15 @@ struct ActivityFeedView: View {
 						shouldShowDeepLinkedActivity = false
 						deepLinkedActivityId = nil
 						isFetchingDeepLinkedActivity = false
+
+						if didJoin {
+							InAppNotificationManager.shared.showNotification(
+								title: "You're invited!",
+								message: "You've been added to this activity. Check it out!",
+								type: .success,
+								duration: 4.0
+							)
+						}
 
 						// Force a small delay to ensure UI is ready, then show popup
 						Task { @MainActor in
@@ -308,13 +338,8 @@ struct ActivityFeedView: View {
 						deepLinkedActivityId = nil
 						isFetchingDeepLinkedActivity = false
 
-						// Show error to user via InAppNotificationManager
-						InAppNotificationManager.shared.showNotification(
-							title: "Unable to open activity",
-							message:
-								"The activity you're trying to view might have been deleted or you might not have permission to view it.",
-							type: .error
-						)
+						// A deleted activity and a failed request read differently, same as share-code links
+						DeepLinkManager.shared.showFailure(DeepLinkFailure.from(error, target: .activity))
 					}
 				}
 
