@@ -181,6 +181,7 @@ struct ContentView: View {
 				.zIndex(997)  // Below profile share drawer
 			}
 		}
+		.reviewPromptHost()
 		.task {
 			// CRITICAL FIX: Initialize ViewModels lazily in .task to prevent repeated init() calls.
 			// This runs only once when the view appears, not on every view struct recreation.

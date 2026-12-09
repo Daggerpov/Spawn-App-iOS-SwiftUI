@@ -133,6 +133,9 @@ final class ActivityDescriptionViewModel {
 		case .success(let updatedActivity, _):
 			// Update local state after a successful API call
 			updateActivityAfterAPISuccess(updatedActivity)
+			if updatedActivity.participationStatus == .participating {
+				ReviewPromptService.recordActivityJoinedOrCreated()
+			}
 
 		case .failure(let error):
 			// Check if it's an activity full error (status 400)
