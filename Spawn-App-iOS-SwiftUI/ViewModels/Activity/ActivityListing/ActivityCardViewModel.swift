@@ -94,6 +94,9 @@ final class ActivityCardViewModel {
 		case .success(let updatedActivity, _):
 			// Update local state after a successful API call
 			updateActivityAfterAPISuccess(updatedActivity)
+			if updatedActivity.participationStatus == .participating {
+				ReviewPromptService.recordActivityJoinedOrCreated()
+			}
 
 		case .failure(let error):
 			if let apiError = error as? APIError,

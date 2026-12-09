@@ -578,6 +578,7 @@ final class ActivityCreationViewModel {
 			NotificationCenter.default.post(name: .activityCreated, object: response.activity)
 			await setCreationMessage("Activity created successfully!")
 			notificationService.showSuccess(.activityCreated)
+			ReviewPromptService.recordActivityJoinedOrCreated()
 			didSucceed = true
 
 		case .failure(let error):
