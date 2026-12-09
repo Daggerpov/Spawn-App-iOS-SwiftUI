@@ -101,11 +101,22 @@ platform :ios do
     api_key = asc_key
     bump_and_build(version, api_key)
 
+    # fastlane/metadata/<locale>/ holds the store listing (name, subtitle, keywords, description,
+    # promo text, URLs) and upload_to_app_store sends it with every release. Every locale needs
+    # What's New: English ones get `notes`, the others their release_notes.txt.
+    notes = options[:notes] || "Bug Fixes & UI Tweaks"
+    release_notes = Dir[File.expand_path("metadata/*", __dir__)].select { |d| File.directory?(d) }.to_h do |dir|
+      locale = File.basename(dir)
+      file = File.join(dir, "release_notes.txt")
+      [locale, locale.start_with?("en") || !File.exist?(file) ? notes : File.read(file, encoding: "UTF-8").strip]
+    end
+    release_notes["en-CA"] ||= notes
+
     upload_to_app_store(
       api_key: api_key,
       app_version: version,
       skip_screenshots: true,
-      release_notes: { "en-CA" => options[:notes] || "Bug Fixes & UI Tweaks" },
+      release_notes: release_notes,
       submit_for_review: options[:submit] != false,
       automatic_release: true,
       force: true,
