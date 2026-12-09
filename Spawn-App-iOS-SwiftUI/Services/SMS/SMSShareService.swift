@@ -49,13 +49,23 @@ final class SMSShareService: NSObject, ObservableObject {
 	/// Generates the custom SMS message for activity sharing
 	func generateActivitySMSMessage(activity: FullFeedActivityDTO, shareURL: URL) -> String {
 		let creatorFirstName = FormatterService.shared.formatFirstName(user: activity.creatorUser)
-		let activityTitle = activity.title ?? "an activity"
-		let locationName = activity.location?.name ?? "a location"
-		let timeUntil = FormatterService.shared.timeUntil(activity.startTime, endDate: activity.endTime)
+		let trimmedTitle = activity.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+		let activityTitle = trimmedTitle.isEmpty ? "an activity" : trimmedTitle
+
+		// Leave out the time and place when the activity doesn't have them, instead of "at a location"
+		var details = ""
+		let timeUntil = FormatterService.shared.timeUntil(
+			activity.startTime, endDate: activity.endTime, isExpired: activity.isExpired == true)
+		if !timeUntil.isEmpty && timeUntil != "Already Happened" {
+			details += " \(timeUntil.lowercased())"
+		}
+		let locationName = activity.location?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+		if !locationName.isEmpty {
+			details += " @ \(locationName)"
+		}
 
 		// Main invitation message (removed "Reply '1'..." sentence)
-		let invitationMessage =
-			"\(creatorFirstName) has invited you to \(activityTitle) \(timeUntil.lowercased()) @ \(locationName)."
+		let invitationMessage = "\(creatorFirstName) has invited you to \(activityTitle)\(details)."
 
 		let appInstallCTA =
 			"See this activity and its chats on Spawn to stay in the loop. \n\nIt's never been easier to be spontaneous. Join your friends today!"
@@ -188,15 +198,5 @@ extension SMSShareService: MFMessageComposeViewControllerDelegate {
 				}
 			}
 		}
-	}
-}
-
-// MARK: - App Store Constants
-
-extension SMSShareService {
-	struct AppStoreLinks {
-		static let appStoreURL = "https://apps.apple.com/ca/app/spawn/id6738635871"
-		static let appName = "Spawn"
-		static let appStoreText = "Download \(appName) on the App Store: \(appStoreURL)"
 	}
 }

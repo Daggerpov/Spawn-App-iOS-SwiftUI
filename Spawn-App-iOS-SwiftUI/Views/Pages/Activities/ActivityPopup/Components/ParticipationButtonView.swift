@@ -35,9 +35,16 @@ struct ParticipationButtonView: View {
 		return activity.creatorUser.id == currentUserId
 	}
 
+	/// Ended activities (e.g. opened from an old link) can't be joined.
+	private var isEnded: Bool {
+		activity.isExpired == true && !isUserCreator
+	}
+
 	private var participationText: String {
 		if isUserCreator {
 			return "Edit"
+		} else if isEnded {
+			return "Ended"
 		} else {
 			return cardViewModel.isParticipating ? "Going" : "Spawn In!"
 		}
@@ -46,6 +53,8 @@ struct ParticipationButtonView: View {
 	private var participationColor: Color {
 		if isUserCreator {
 			return figmaBittersweetOrange
+		} else if isEnded {
+			return .gray
 		} else {
 			return cardViewModel.isParticipating ? figmaGreen : figmaSoftBlue
 		}
@@ -54,6 +63,8 @@ struct ParticipationButtonView: View {
 	private var participationIcon: String {
 		if isUserCreator {
 			return "pencil.circle"
+		} else if isEnded {
+			return "clock.badge.checkmark"
 		} else {
 			return cardViewModel.isParticipating
 				? "checkmark.circle" : "star.circle"
@@ -105,6 +116,7 @@ struct ParticipationButtonView: View {
 			.buttonStyle(PlainButtonStyle())
 			.allowsHitTesting(true)
 			.contentShape(Rectangle())
+			.disabled(isEnded)
 
 			Spacer()
 			ParticipantsImagesView(

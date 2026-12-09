@@ -19,6 +19,8 @@ struct FriendsView: View {
 	@Binding private var showFriendRequests: Bool
 	private let notificationId: UUID?
 	@State private var isFetchingDeepLinkedProfile = false
+	/// The profile opened from a link, pushed onto this tab's navigation stack.
+	@State private var deepLinkedUser: BaseUserDTO?
 
 	// Use shared navigation manager for pop-to-root functionality
 	var tabNavigationManager = TabNavigationManager.shared
@@ -43,8 +45,9 @@ struct FriendsView: View {
 		ZStack {
 			NavigationStack {
 				VStack {
-					HStack {
+					VStack(spacing: 12) {
 						FriendRequestNavButtonView
+						inviteFriendsButton
 					}
 					.padding(.top, 25)
 					.padding(.horizontal, 25)
@@ -54,6 +57,9 @@ struct FriendsView: View {
 				.navigationBarHidden(true)
 				.navigationDestination(isPresented: $showFriendRequests) {
 					FriendRequestsView(userId: user.id)
+				}
+				.navigationDestination(item: $deepLinkedUser) { linkedUser in
+					UserProfileView(user: linkedUser)
 				}
 			}
 			.id("\(tabNavigationManager.friendsNavigationId)-\(notificationId?.uuidString ?? "default")")
@@ -96,6 +102,13 @@ struct FriendsView: View {
 			return
 		}
 
+		// Your own link is handled by ContentView (it opens your Profile tab); never push yourself here
+		guard profileId != user.id else {
+			shouldShowDeepLinkedProfile = false
+			deepLinkedProfileId = nil
+			return
+		}
+
 		isFetchingDeepLinkedProfile = true
 
 		Task {
@@ -115,15 +128,7 @@ struct FriendsView: View {
 				case .success(let fetchedUser, source: _):
 					// Navigate to the profile
 					await MainActor.run {
-						let profileView = NavigationStack { UserProfileView(user: fetchedUser) }
-
-						if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-							let window = windowScene.windows.first,
-							let rootViewController = window.rootViewController
-						{
-							let hostingController = UIHostingController(rootView: profileView)
-							rootViewController.present(hostingController, animated: true)
-						}
+						deepLinkedUser = fetchedUser
 
 						// Clean up deep link state
 						shouldShowDeepLinkedProfile = false
@@ -142,13 +147,8 @@ struct FriendsView: View {
 						deepLinkedProfileId = nil
 						isFetchingDeepLinkedProfile = false
 
-						// Show error to user via InAppNotificationManager
-						InAppNotificationManager.shared.showNotification(
-							title: "Unable to open profile",
-							message:
-								"The profile you're trying to view might not exist or you might not have permission to view it.",
-							type: .error
-						)
+						// A deleted profile and a failed request read differently, same as share-code links
+						DeepLinkManager.shared.showFailure(DeepLinkFailure.from(error, target: .profile))
 					}
 				}
 
@@ -204,6 +204,25 @@ struct BaseFriendNavButtonView: View {
 }
 
 extension FriendsView {
+	/// Opens the share sheet with a link to getspawn.com, for friends who aren't on Spawn yet.
+	var inviteFriendsButton: some View {
+		ShareLink(item: ServiceConstants.inviteFriendsShareText) {
+			HStack(spacing: 8) {
+				Image(systemName: "square.and.arrow.up")
+					.font(.system(size: 16, weight: .semibold))
+				Text("Invite friends to Spawn")
+					.font(.onestSemiBold(size: 17))
+				Spacer()
+			}
+			.foregroundColor(Color(hex: figmaSoftBlueHex))
+			.padding(16)
+			.background(
+				RoundedRectangle(cornerRadius: 12)
+					.stroke(Color(hex: figmaSoftBlueHex), lineWidth: 1)
+			)
+		}
+	}
+
 	var FriendRequestNavButtonView: some View {
 		NavigationLink(destination: {
 			FriendRequestsView(userId: user.id)
