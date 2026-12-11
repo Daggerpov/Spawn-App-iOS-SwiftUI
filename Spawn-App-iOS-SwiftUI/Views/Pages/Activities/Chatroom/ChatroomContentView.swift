@@ -12,16 +12,20 @@ struct ChatroomContentView: View {
 	var fromMapView: Bool?
 	@State var viewModel: ChatViewModel
 	let onBack: () -> Void
+	/// Called when the keyboard comes up while the drawer is minimized, so the drawer can grow
+	/// to fill the screen and keep the input bar above the keyboard.
+	var onKeyboardShown: (() -> Void)?
 
 	init(
 		activity: FullFeedActivityDTO, backgroundColor: Color, isExpanded: Bool, fromMapView: Bool? = nil,
-		onBack: @escaping () -> Void
+		onBack: @escaping () -> Void, onKeyboardShown: (() -> Void)? = nil
 	) {
 		self.activity = activity
 		self.backgroundColor = backgroundColor
 		self.isExpanded = isExpanded
 		self.fromMapView = fromMapView
 		self.onBack = onBack
+		self.onKeyboardShown = onKeyboardShown
 		let userId = user.id
 		self._viewModel = State(wrappedValue: ChatViewModel(senderUserId: userId, activity: activity))
 	}
@@ -40,52 +44,40 @@ struct ChatroomContentView: View {
 	}
 
 	var body: some View {
-		Group {
-			if isExpanded {
-				VStack(spacing: 0) {
-					// Header - always visible at top. The drawer already leaves room for the
-					// status bar above this view, so only match the main card's header spacing.
-					headerView
-						.padding(.top, 8)
+		// One layout for both states (only the values change), so the text field keeps its identity and focus
+		// when the drawer grows because the keyboard came up.
+		VStack(spacing: 0) {
+			// Header - always visible at top. Expanded: the drawer already leaves room for the status bar,
+			// so only match the main card's header spacing. Minimized: Figma shows the header ~41px from the
+			// drawer top and the handle bar ends at ~16px.
+			headerView
+				.padding(.top, isExpanded ? 8 : 20)
 
-					// Messages fill remaining space (flexible when keyboard overlaps)
-					messagesScrollView
-						.frame(maxHeight: .infinity)
-						.clipped()
+			// Messages fill the remaining space
+			messagesScrollView
+				.frame(maxHeight: .infinity)
+				.clipped()
 
-					// Input area - anchored at bottom, above the home indicator
-					VStack(spacing: 0) {
-						errorMessageView
-						messageInputView
-							.padding(.bottom, max(windowBottomSafeAreaInset - keyboardOverlap.value, 0))
-					}
-					.padding(.bottom, fromMapView ?? false ? -16 : 0)
-					// No fill here: the drawer's gradient shows through, so a flat band doesn't cut across it
-				}
-			} else {
-				// When minimized, don't use GeometryReader to avoid expanding to fill available space
-				// Use fixed total height to match main card content and prevent overflow
-				VStack(spacing: 0) {
-					// Header - always visible at top with proper spacing from handle bar
-					// Figma shows header at top-[41px] from drawer, handle bar ends at ~16px
-					headerView
-						.padding(.top, 20)  // Match Figma spacing
-
-					// Messages area - fills available space within the constrained height
-					messagesScrollView
-						.clipped()
-
-					// Input area - directly after messages
-					VStack(spacing: 0) {
-						errorMessageView
-						messageInputView
-					}
-				}
-				.padding(.bottom, 90)
-				.frame(height: minimizedContentHeight)  // Fixed total height to match drawer
+			// Input area - anchored at the bottom, above the home indicator
+			VStack(spacing: 0) {
+				errorMessageView
+				messageInputView
+					.padding(.bottom, isExpanded ? max(windowBottomSafeAreaInset - keyboardOverlap.value, 0) : 0)
+			}
+			.padding(.bottom, isExpanded && (fromMapView ?? false) ? -16 : 0)
+			// No fill here: the drawer's gradient shows through, so a flat band doesn't cut across it
+		}
+		// Minimized: a fixed total height to match the main card content and prevent overflow
+		.padding(.bottom, isExpanded ? 0 : 90)
+		.frame(height: isExpanded ? nil : minimizedContentHeight)
+		.keyboardOverlapPadding(keyboardOverlap)
+		.onChange(of: keyboardOverlap.value) { _, overlap in
+			// The minimized layout is a fixed height that doesn't react to the keyboard, so on iPad
+			// (and on iPhone) the input bar ended up underneath it. Expanding makes it keyboard-aware.
+			if overlap > 0 && !isExpanded {
+				onKeyboardShown?()
 			}
 		}
-		.keyboardOverlapPadding(keyboardOverlap)
 		.onAppear {
 			Task {
 				await viewModel.refreshChat()
