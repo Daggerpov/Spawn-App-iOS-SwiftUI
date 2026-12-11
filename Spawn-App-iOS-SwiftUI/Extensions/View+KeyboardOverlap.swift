@@ -49,7 +49,9 @@ final class KeyboardOverlapHeight: ObservableObject, @unchecked Sendable {
 		guard let frame else { return }
 
 		let screenHeight = UIScreen.main.bounds.height
-		let overlap = max(0, screenHeight - frame.minY)
+		// A floating or undocked iPad keyboard doesn't reach the bottom edge, and it doesn't cover the content below it.
+		let isDocked = frame.maxY >= screenHeight - 1
+		let overlap = isDocked ? max(0, screenHeight - frame.minY) : 0
 
 		withAnimation(.easeOut(duration: animationDuration)) {
 			value = overlap

@@ -99,6 +99,11 @@ struct ActivityCardPopupView: View {
 						withAnimation(.easeInOut(duration: 0.3)) {
 							showingChatroom = false
 						}
+					},
+					onKeyboardShown: {
+						withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+							isExpanded = true
+						}
 					}
 				)
 			} else if showingParticipants {
