@@ -88,6 +88,7 @@ final class DeepLinkManager: ObservableObject {
 			return
 		}
 
+		failureBeforeSignIn = nil  // Only the latest link matters
 		let deepLink = parseURL(url)
 		processPendingDeepLink(deepLink)
 	}
@@ -312,8 +313,22 @@ final class DeepLinkManager: ObservableObject {
 		}
 	}
 
+	/// A failure from a link opened while signed out, when there's no banner overlay to show it yet.
+	private var failureBeforeSignIn: DeepLinkFailure?
+
+	/// Called once ContentView (and its banner overlay) is on screen.
+	func showFailureFromBeforeSignIn() {
+		guard let failure = failureBeforeSignIn else { return }
+		failureBeforeSignIn = nil
+		showFailure(failure)
+	}
+
 	/// Tells the user a link couldn't be opened (shown by the in-app banner overlay in ContentView).
 	func showFailure(_ failure: DeepLinkFailure) {
+		guard UserAuthViewModel.shared.isLoggedIn else {
+			failureBeforeSignIn = failure
+			return
+		}
 		InAppNotificationManager.shared.showNotification(
 			title: failure.title,
 			message: failure.message,

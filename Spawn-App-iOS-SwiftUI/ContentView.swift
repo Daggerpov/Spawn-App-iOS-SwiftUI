@@ -132,11 +132,11 @@ struct ContentView: View {
 					.padding(.horizontal, 16)
 					.padding(.top, 8)
 					.transition(.move(edge: .top).combined(with: .opacity))
-					.zIndex(1000)
 				}
 
 				Spacer()
 			}
+			.zIndex(1000)  // Above the activity popup and share drawers, or their blur washes the banner out
 
 			// Global activity popup overlay - covers entire screen including tab bar
 			if showingGlobalActivityPopup, let activity = globalPopupActivity, let color = globalPopupColor {
@@ -278,6 +278,9 @@ struct ContentView: View {
 				await openActivityNotification(target)
 			}
 		}
+		.onAppear {
+			deepLinkManager.showFailureFromBeforeSignIn()
+		}
 		.onChange(of: deepLinkManager.pendingDeepLink, initial: true) { _, deepLink in
 			switch deepLink {
 			case .activity(let activityId):
@@ -365,8 +368,16 @@ struct ContentView: View {
 		notificationService.completeActivityNotification(target)
 	}
 
+	/// Closes any open activity popup or share drawer, so what a link opens isn't hidden underneath it.
+	private func closeGlobalOverlays() {
+		showingGlobalActivityPopup = false
+		showingGlobalProfileShareDrawer = false
+		showingGlobalActivityShareDrawer = false
+	}
+
 	private func handleDeepLinkActivity(_ activityId: UUID) {
 		print("🎯 ContentView: Handling deep link for activity: \(activityId)")
+		closeGlobalOverlays()
 
 		// Joining (and the "You're invited!" toast) happens in ActivityFeedView once the activity is loaded, so
 		// ended activities, the host and people already in it are skipped.
@@ -392,6 +403,7 @@ struct ContentView: View {
 
 	private func handleDeepLinkProfile(_ profileId: UUID) {
 		print("🎯 ContentView: Handling deep link for profile: \(profileId)")
+		closeGlobalOverlays()
 
 		// Your own profile link opens your Profile tab, not a copy of yourself in the Friends tab
 		if profileId == user.id {
