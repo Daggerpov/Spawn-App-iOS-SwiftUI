@@ -58,6 +58,23 @@ platform :ios do
     build_number
   end
 
+  def with_retries(label, tries: 10, wait: 30)
+    attempt = 1
+    begin
+      yield
+    rescue StandardError => e
+      raise if attempt >= tries
+      UI.important("#{label} failed (#{attempt}/#{tries}), retrying in #{wait}s: #{e.message}")
+      attempt += 1
+      sleep(wait)
+      retry
+    end
+  end
+
+  def beta_review_submitted?(build_id)
+    !Spaceship::ConnectAPI.get_beta_app_review_submissions(filter: { build: build_id }).to_models.empty?
+  end
+
   # Adds a processed build to the external group (it holds the public join link) and submits it
   # for Beta App Review. The internal group already has access to all builds.
   def distribute_external(api_key, version, build_number, notes)
@@ -78,8 +95,15 @@ platform :ios do
     else
       Spaceship::ConnectAPI.post_beta_build_localizations(build_id: build.id, attributes: { locale: "en-CA", whatsNew: notes })
     end
-    build.add_beta_groups(beta_groups: [Spaceship::ConnectAPI::BetaGroup.new(EXTERNAL_GROUP_ID, {})])
-    build.post_beta_app_review_submission
+    # A build that just turned VALID can still be unknown to these endpoints for a few minutes
+    # ("There is no resource of type 'builds'", hit on 2.16), so retry.
+    with_retries("Add to the external group") do
+      build.add_beta_groups(beta_groups: [Spaceship::ConnectAPI::BetaGroup.new(EXTERNAL_GROUP_ID, {})])
+    end
+    with_retries("Submit for Beta App Review") do
+      # Already submitted (a rerun, or a retry after a lost response) counts as done
+      build.post_beta_app_review_submission unless beta_review_submitted?(build.id)
+    end
     UI.success("#{version} (#{build_number}) is in TestFlight and submitted for Beta App Review")
   end
 
