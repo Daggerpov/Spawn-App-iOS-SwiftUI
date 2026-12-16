@@ -54,7 +54,7 @@ struct ParticipationButtonView: View {
 		if isUserCreator {
 			return figmaBittersweetOrange
 		} else if isEnded {
-			return .gray
+			return Color(white: 0.4)
 		} else {
 			return cardViewModel.isParticipating ? figmaGreen : figmaSoftBlue
 		}
@@ -71,52 +71,60 @@ struct ParticipationButtonView: View {
 		}
 	}
 
+	private var participationLabel: some View {
+		HStack {
+			Image(systemName: participationIcon)
+				.foregroundColor(participationColor)
+				.fontWeight(.bold)
+			Text(participationText)
+				.font(.onestSemiBold(size: 18))
+				.foregroundColor(participationColor)
+		}
+		.padding(.horizontal, 24)
+		.padding(.vertical, 12)
+		.background(.white)
+		.cornerRadius(12)
+		.overlay(
+			RoundedRectangle(cornerRadius: 12)
+				.stroke(Color(red: 0.95, green: 0.93, blue: 0.93), lineWidth: 1)  // border matching background
+				.shadow(color: Color.black.opacity(0.50), radius: 2, x: -2, y: -2)  // dark shadow top
+				.clipShape(RoundedRectangle(cornerRadius: 12))
+				.shadow(color: Color.white.opacity(0.7), radius: 4, x: 4, y: 4)  // light shadow bottom
+				.clipShape(RoundedRectangle(cornerRadius: 12))
+		)
+		.scaleEffect(scale)
+	}
+
 	var body: some View {
 		HStack {
-			Button(action: {
-				// Simple haptic feedback
-				let impactGenerator = UIImpactFeedbackGenerator(style: .light)
-				impactGenerator.impactOccurred()
+			if isEnded {
+				// Not a disabled button: that fades the label until it can't be read
+				participationLabel
+			} else {
+				Button(action: {
+					// Simple haptic feedback
+					let impactGenerator = UIImpactFeedbackGenerator(style: .light)
+					impactGenerator.impactOccurred()
 
-				// Visual feedback
-				withAnimation(.easeInOut(duration: 0.1)) {
-					scale = 0.95
-				}
-				Task { @MainActor in
-					try? await Task.sleep(for: .seconds(0.1))
+					// Visual feedback
 					withAnimation(.easeInOut(duration: 0.1)) {
-						scale = 1.0
+						scale = 0.95
 					}
-				}
+					Task { @MainActor in
+						try? await Task.sleep(for: .seconds(0.1))
+						withAnimation(.easeInOut(duration: 0.1)) {
+							scale = 1.0
+						}
+					}
 
-				handleParticipationAction()
-			}) {
-				HStack {
-					Image(systemName: participationIcon)
-						.foregroundColor(participationColor)
-						.fontWeight(.bold)
-					Text(participationText)
-						.font(.onestSemiBold(size: 18))
-						.foregroundColor(participationColor)
+					handleParticipationAction()
+				}) {
+					participationLabel
 				}
-				.padding(.horizontal, 24)
-				.padding(.vertical, 12)
-				.background(.white)
-				.cornerRadius(12)
-				.overlay(
-					RoundedRectangle(cornerRadius: 12)
-						.stroke(Color(red: 0.95, green: 0.93, blue: 0.93), lineWidth: 1)  // border matching background
-						.shadow(color: Color.black.opacity(0.50), radius: 2, x: -2, y: -2)  // dark shadow top
-						.clipShape(RoundedRectangle(cornerRadius: 12))
-						.shadow(color: Color.white.opacity(0.7), radius: 4, x: 4, y: 4)  // light shadow bottom
-						.clipShape(RoundedRectangle(cornerRadius: 12))
-				)
-				.scaleEffect(scale)
+				.buttonStyle(PlainButtonStyle())
+				.allowsHitTesting(true)
+				.contentShape(Rectangle())
 			}
-			.buttonStyle(PlainButtonStyle())
-			.allowsHitTesting(true)
-			.contentShape(Rectangle())
-			.disabled(isEnded)
 
 			Spacer()
 			ParticipantsImagesView(
