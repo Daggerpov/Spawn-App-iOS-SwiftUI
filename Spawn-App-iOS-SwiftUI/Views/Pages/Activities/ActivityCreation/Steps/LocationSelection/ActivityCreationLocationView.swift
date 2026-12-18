@@ -60,29 +60,8 @@ struct ActivityCreationLocationView: View {
 	let onNext: () -> Void
 	let onBack: (() -> Void)?
 
-	// Predefined locations with coordinates
-	private let predefinedLocations: [LocationData] = [
-		LocationData(
-			name: "UBC Sauder School of Business",
-			address: "2053 Main Mall, Vancouver, BC V6T 1Z2",
-			coordinate: CLLocationCoordinate2D(latitude: 49.2648, longitude: -123.2534)
-		),
-		LocationData(
-			name: "AMS Student Nest",
-			address: "6133 University Blvd, Vancouver, BC V6T 1Z1",
-			coordinate: CLLocationCoordinate2D(latitude: 49.2669, longitude: -123.2499)
-		),
-		LocationData(
-			name: "Starbucks Coffee",
-			address: "6138 Student Union Blvd, Vancouver, BC V6T 1Z1",
-			coordinate: CLLocationCoordinate2D(latitude: 49.2672, longitude: -123.2497)
-		),
-		LocationData(
-			name: "Thunderbird Park",
-			address: "2700 East Mall, Vancouver, BC V6T 1Z4",
-			coordinate: CLLocationCoordinate2D(latitude: 49.258117, longitude: -123.241357)
-		),
-	]
+	// Places this user picked before, newest first (empty until they pick one)
+	@State private var recentLocations: [LocationDTO] = []
 
 	var body: some View {
 		ZStack {
@@ -225,7 +204,7 @@ struct ActivityCreationLocationView: View {
 							}
 						}
 
-						// Search results or predefined locations
+						// Search results, or recent locations when nothing is typed
 						if !searchText.isEmpty && !searchResults.isEmpty {
 							ForEach(searchResults) { result in
 								LocationListRow(
@@ -238,17 +217,19 @@ struct ActivityCreationLocationView: View {
 									selectSearchResult(result)
 								}
 							}
-						} else {
-							// Predefined locations
-							ForEach(predefinedLocations, id: \.name) { location in
+						} else if searchText.isEmpty {
+							// Recently chosen locations
+							ForEach(recentLocations) { location in
 								LocationListRow(
-									icon: "mappin.circle",
+									icon: "clock.arrow.circlepath",
 									iconColor: figmaBlack300,
 									title: location.name,
-									subtitle: location.address,
-									distance: distanceFromUser(to: location.coordinate)
+									subtitle: nil,
+									distance: distanceFromUser(
+										to: CLLocationCoordinate2D(
+											latitude: location.latitude, longitude: location.longitude))
 								) {
-									selectPredefinedLocation(location)
+									selectRecentLocation(location)
 								}
 							}
 						}
@@ -462,6 +443,8 @@ struct ActivityCreationLocationView: View {
 	// MARK: - Helper Methods
 
 	private func initializeView() {
+		recentLocations = RecentLocationsStore.load()
+
 		// Check if there's a previously selected location to restore
 		if let existingLocation = viewModel.selectedLocation {
 			let coordinate = CLLocationCoordinate2D(
@@ -660,15 +643,10 @@ struct ActivityCreationLocationView: View {
 		onNext()
 	}
 
-	private func selectPredefinedLocation(_ locationData: LocationData) {
-		let location = LocationDTO(
-			id: UUID(),
-			// Prefer the place name shown in the list; fall back to the address
-			name: locationData.name.isEmpty ? locationData.address : locationData.name,
-			latitude: locationData.coordinate.latitude,
-			longitude: locationData.coordinate.longitude
-		)
-		viewModel.setLocation(location)
+	private func selectRecentLocation(_ recent: LocationDTO) {
+		// Fresh id like every other pick; the name and spot are what was chosen before
+		viewModel.setLocation(
+			LocationDTO(id: UUID(), name: recent.name, latitude: recent.latitude, longitude: recent.longitude))
 		onNext()
 	}
 

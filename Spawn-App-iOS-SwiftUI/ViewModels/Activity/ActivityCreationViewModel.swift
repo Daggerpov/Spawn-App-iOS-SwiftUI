@@ -513,6 +513,8 @@ final class ActivityCreationViewModel {
 	func setLocation(_ location: LocationDTO) {
 		selectedLocation = location
 		activity.location = location
+		RecentLocationsStore.record(location)
+		RecentLocationsStore.record(location)
 	}
 
 	// MARK: - Activity Creation & Update
