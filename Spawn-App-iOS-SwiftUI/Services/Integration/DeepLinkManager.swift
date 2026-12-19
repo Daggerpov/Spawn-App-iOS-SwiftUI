@@ -31,7 +31,8 @@ enum DeepLinkFailure: Equatable {
 
 	var message: String {
 		switch self {
-		case .unavailable(let target): return "This \(target.rawValue) is no longer available"
+		case .unavailable(.activity): return "This activity was deleted or has ended"
+		case .unavailable(.profile): return "This profile is no longer available"
 		case .network: return "Couldn't open that link. Check your connection and try again."
 		}
 	}
