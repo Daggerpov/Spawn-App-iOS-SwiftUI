@@ -358,12 +358,22 @@ struct ContentView: View {
 			globalPopupShowsChatroom = target.opensChatroom
 			globalPopupNotificationId = target.id
 			showingGlobalActivityPopup = true
-		case .failure:
-			inAppNotificationManager.showNotification(
-				title: "Couldn't Open Activity",
-				message: "This activity could not be loaded. Please try again.",
-				type: .error
-			)
+		case .failure(let error):
+			// A push can outlive its activity: say it was deleted or has ended instead of a vague "couldn't load"
+			switch DeepLinkFailure.from(error, target: .activity) {
+			case .unavailable:
+				inAppNotificationManager.showNotification(
+					title: "Activity Unavailable",
+					message: DeepLinkFailure.unavailable(.activity).message,
+					type: .error
+				)
+			case .network:
+				inAppNotificationManager.showNotification(
+					title: "Couldn't Open Activity",
+					message: "This activity could not be loaded. Please try again.",
+					type: .error
+				)
+			}
 		}
 		notificationService.completeActivityNotification(target)
 	}
