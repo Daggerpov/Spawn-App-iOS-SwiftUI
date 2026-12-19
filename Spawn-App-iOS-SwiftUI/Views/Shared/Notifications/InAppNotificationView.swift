@@ -5,6 +5,8 @@ struct InAppNotificationView: View {
 	let message: String
 	let notificationType: NotificationType
 	let onDismiss: () -> Void
+	/// Tapping the banner runs this instead of just dismissing it (e.g. open the screen the push is about).
+	var onTap: (() -> Void)? = nil
 
 	@Environment(\.colorScheme) var colorScheme
 
@@ -55,7 +57,11 @@ struct InAppNotificationView: View {
 			y: 2
 		)
 		.onTapGesture {
-			onDismiss()
+			if let onTap {
+				onTap()
+			} else {
+				onDismiss()
+			}
 		}
 		.gesture(
 			DragGesture()
@@ -140,6 +146,8 @@ struct InAppNotificationView: View {
 			return Color(red: 0.35, green: 0.93, blue: 0.88)  // Teal
 		case .welcome:
 			return Color(red: 0.87, green: 0.61, blue: 1)  // Purple
+		case .feedbackResolved:
+			return Color(red: 0.22, green: 0.78, blue: 0.30)  // Green
 		case .error:
 			return Color(red: 0.93, green: 0.26, blue: 0.26)  // Red
 		case .success:

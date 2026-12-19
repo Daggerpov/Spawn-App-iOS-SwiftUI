@@ -193,6 +193,27 @@ struct SettingsView: View {
 							}
 						}
 
+						NavigationLink(destination: YourFeedbackView()) {
+							HStack {
+								Image(systemName: "text.bubble")
+									.font(.system(size: 18))
+									.foregroundColor(universalAccentColor)
+									.frame(width: 24, height: 24)
+
+								Text("Your feedback")
+									.font(.body)
+									.foregroundColor(universalAccentColor)
+
+								Spacer()
+
+								Image(systemName: "chevron.right")
+									.font(.system(size: 14))
+									.foregroundColor(.gray)
+							}
+							.padding(.horizontal)
+							.frame(height: 44)
+						}
+
 						SettingsRow(icon: "star", title: "Rate Spawn", showDisclosure: false) {
 							pendingRating = nil
 							showRatingPrompt = true

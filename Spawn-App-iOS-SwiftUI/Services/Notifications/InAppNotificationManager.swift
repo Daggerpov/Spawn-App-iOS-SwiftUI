@@ -117,6 +117,8 @@ final class InAppNotificationManager: ObservableObject {
 			return "New Message"
 		case .welcome:
 			return "Welcome!"
+		case .feedbackResolved:
+			return "Your feedback was resolved"
 		case .error:
 			return "Error"
 		case .success:
@@ -160,6 +162,9 @@ final class InAppNotificationManager: ObservableObject {
 
 		case .welcome:
 			return "Welcome to Spawn! Start connecting with friends."
+
+		case .feedbackResolved:
+			return "Tap to see what changed."
 
 		case .error:
 			if let errorMessage = userInfo["errorMessage"] as? String {

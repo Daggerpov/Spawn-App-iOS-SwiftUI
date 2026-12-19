@@ -4,6 +4,8 @@ import SwiftUI
 struct FeedbackStatusView: View {
 	var viewModel: FeedbackViewModel
 	var onSuccess: () -> Void
+	/// Offered after a successful send, so people can find what they just sent.
+	var onSeeFeedback: (() -> Void)? = nil
 	@Environment(\.colorScheme) private var colorScheme
 
 	var body: some View {
@@ -27,9 +29,23 @@ struct FeedbackStatusView: View {
 						)
 				)
 				.task {
-					// Dismiss after showing success message
-					try? await Task.sleep(for: .seconds(1.5))
+					// Dismiss after showing the success message, leaving time to tap "See your feedback"
+					try? await Task.sleep(for: .seconds(6))
+					guard !Task.isCancelled else { return }
 					onSuccess()
+				}
+
+				if let onSeeFeedback {
+					Button(action: onSeeFeedback) {
+						HStack(spacing: 6) {
+							Text("See your feedback")
+								.font(.onestSemiBold(size: 15))
+							Image(systemName: "chevron.right")
+								.font(.system(size: 12, weight: .semibold))
+						}
+						.foregroundColor(universalAccentColor)
+						.padding(.vertical, 8)
+					}
 				}
 			}
 
@@ -62,5 +78,36 @@ struct FeedbackStatusView: View {
 
 	private var errorColor: Color {
 		colorScheme == .dark ? Color.red.opacity(0.8) : Color.red
+	}
+}
+
+// MARK: - Link to the user's past feedback
+struct YourFeedbackLinkRow: View {
+	let action: () -> Void
+
+	var body: some View {
+		Button(action: action) {
+			HStack {
+				Image(systemName: "text.bubble")
+					.font(.system(size: 18))
+					.foregroundColor(universalAccentColor)
+					.frame(width: 24, height: 24)
+
+				Text("Your feedback")
+					.font(.body)
+					.foregroundColor(universalAccentColor)
+
+				Spacer()
+
+				Image(systemName: "chevron.right")
+					.font(.system(size: 14))
+					.foregroundColor(.gray)
+			}
+			.padding(.horizontal)
+			.frame(height: 44)
+			.background(Color.secondary.opacity(0.1))
+			.cornerRadius(10)
+		}
+		.buttonStyle(.plain)
 	}
 }

@@ -18,6 +18,8 @@ final class NotificationService: NSObject, ObservableObject {
 
 	@Published private(set) var pendingActivityNotification: ActivityNotificationTarget?
 	@Published private(set) var pendingFriendRequestNotification: UUID?
+	/// Set when a "feedback resolved" push (or its in-app banner) is tapped; ContentView opens Your feedback.
+	@Published private(set) var pendingFeedbackNotification: UUID?
 
 	// Notification preference properties
 	@Published var friendRequestsEnabled: Bool = true
@@ -158,6 +160,11 @@ final class NotificationService: NSObject, ObservableObject {
 
 	// Register the stored token with the backend
 	func registerStoredTokenWithBackend() {
+		// After a sign-out the stored token is cleared and Firebase doesn't hand out the same token again, so
+		// fall back to the one it still holds. This is what re-registers the device when someone signs back in.
+		if storedDeviceToken == nil, let cached = Messaging.messaging().fcmToken {
+			storedDeviceToken = cached
+		}
 		guard let token = storedDeviceToken else {
 			AppLog.debug("No device token available to register", category: "Push")
 			return
@@ -175,7 +182,8 @@ final class NotificationService: NSObject, ObservableObject {
 			let deviceTokenDTO = DeviceTokenDTO(
 				token: token,
 				deviceType: "IOS",
-				userId: userId
+				userId: userId,
+				features: DeviceTokenDTO.supportedFeatures
 			)
 
 			Task {
@@ -317,8 +325,15 @@ final class NotificationService: NSObject, ObservableObject {
 	/// Receipt alone must not navigate, and notification opens must not auto-join an activity.
 	func handleNotificationResponse(_ userInfo: [AnyHashable: Any]) {
 		guard let type = userInfo["type"] as? String else { return }
+		if ["feedback_resolved", "feedbackResolved"].contains(type) {
+			pendingActivityNotification = nil
+			pendingFriendRequestNotification = nil
+			pendingFeedbackNotification = UUID()
+			return
+		}
 		if ["friend-request", "friend_request", "friendRequest"].contains(type) {
 			pendingActivityNotification = nil
+			pendingFeedbackNotification = nil
 			pendingFriendRequestNotification = UUID()
 			return
 		}
@@ -334,12 +349,19 @@ final class NotificationService: NSObject, ObservableObject {
 		else { return }
 
 		pendingFriendRequestNotification = nil
+		pendingFeedbackNotification = nil
 		pendingActivityNotification = ActivityNotificationTarget(activityId: activityId, opensChatroom: opensChatroom)
 	}
 
 	func completeFriendRequestNotification(_ notificationId: UUID) {
 		if pendingFriendRequestNotification == notificationId {
 			pendingFriendRequestNotification = nil
+		}
+	}
+
+	func completeFeedbackNotification(_ notificationId: UUID) {
+		if pendingFeedbackNotification == notificationId {
+			pendingFeedbackNotification = nil
 		}
 	}
 
@@ -376,6 +398,9 @@ final class NotificationService: NSObject, ObservableObject {
 		case .welcome:
 			AppLog.debug("Received welcome notification", category: "Push")
 		// No special handling needed
+		case .feedbackResolved:
+			AppLog.debug("Received feedback resolved notification", category: "Push")
+		// Opening Your feedback is queued by handleNotificationResponse
 		case .error:
 			AppLog.debug("Received error notification", category: "Push")
 		// Error notifications are typically local app errors, not push notifications

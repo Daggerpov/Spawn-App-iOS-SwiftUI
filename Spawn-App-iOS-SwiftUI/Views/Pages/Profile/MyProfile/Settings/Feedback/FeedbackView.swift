@@ -19,6 +19,7 @@ struct FeedbackView: View {
 	@State private var selectedItem: PhotosPickerItem?
 	@State private var selectedImage: UIImage?
 	@State private var isTextFieldFocused: Bool = false
+	@State private var showYourFeedback = false
 	@StateObject private var keyboardOverlap = KeyboardOverlapHeight()
 
 	let userId: UUID?
@@ -71,8 +72,12 @@ struct FeedbackView: View {
 					// Success/Error message
 					FeedbackStatusView(
 						viewModel: viewModel,
-						onSuccess: { dismiss() }
+						onSuccess: { dismiss() },
+						onSeeFeedback: { showYourFeedback = true }
 					)
+
+					// Past feedback and where it stands
+					YourFeedbackLinkRow { showYourFeedback = true }
 
 					Spacer(minLength: 30)
 				}
@@ -91,6 +96,15 @@ struct FeedbackView: View {
 		.background(universalBackgroundColor)
 		.navigationBarHidden(true)
 		.ignoresSafeArea(.keyboard, edges: .bottom)  // Prevent keyboard from pushing header up
+		.navigationDestination(isPresented: $showYourFeedback) {
+			YourFeedbackView()
+		}
+		.onChange(of: showYourFeedback) { wasShowing, isShowing in
+			// Coming back from the list after sending something: the form is done, so go on back to Settings.
+			if wasShowing, !isShowing, viewModel.successMessage != nil {
+				dismiss()
+			}
+		}
 	}
 
 	private var headerView: some View {

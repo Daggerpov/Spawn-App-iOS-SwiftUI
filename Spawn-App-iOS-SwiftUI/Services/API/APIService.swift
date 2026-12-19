@@ -40,7 +40,7 @@ final class APIService: IAPIService, @unchecked Sendable {
 
 	// Shared JSONDecoder for decoding data from the backend
 	/// Note: not currently being used
-	private static func makeDecoder() -> JSONDecoder {
+	static func makeDecoder() -> JSONDecoder {
 		let decoder = JSONDecoder()
 
 		// Custom date decoding strategy

@@ -18,7 +18,10 @@ struct ActivityCreationLocationView: View {
 
 	// Map region state
 	@State private var region: MKCoordinateRegion = {
-		let defaultCenter = CLLocationCoordinate2D(latitude: 49.2827, longitude: -123.1207)  // Vancouver
+		// Start where the user is when we already know it; Vancouver is only the fallback until a fix arrives
+		let defaultCenter =
+			LocationManager.shared.userLocation
+			?? CLLocationCoordinate2D(latitude: 49.2827, longitude: -123.1207)
 		let defaultSpan = MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
 
 		guard
@@ -443,7 +446,9 @@ struct ActivityCreationLocationView: View {
 	// MARK: - Helper Methods
 
 	private func initializeView() {
-		recentLocations = RecentLocationsStore.load()
+		let userId = UserAuthViewModel.shared.spawnUser?.id
+		recentLocations = RecentLocationsStore.recents(
+			userId: userId, activities: userId.flatMap { AppCache.shared.activities[$0] } ?? [])
 
 		// Check if there's a previously selected location to restore
 		if let existingLocation = viewModel.selectedLocation {
