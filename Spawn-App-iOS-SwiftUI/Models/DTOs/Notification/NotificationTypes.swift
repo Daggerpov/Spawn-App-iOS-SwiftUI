@@ -17,6 +17,9 @@ enum NotificationType: String, Codable, Sendable {
 	/// Welcome notification
 	case welcome = "welcome"
 
+	/// Feedback the user sent was resolved (push type `feedback_resolved`)
+	case feedbackResolved = "feedbackResolved"
+
 	/// Error notifications
 	case error = "error"
 
@@ -39,6 +42,8 @@ enum NotificationType: String, Codable, Sendable {
 			self = .activityUpdate
 		case "new_comment":
 			self = .chat
+		case "feedback_resolved":
+			self = .feedbackResolved
 		case "registration", "push_enabled", "push_registration":
 			self = .welcome
 		default:

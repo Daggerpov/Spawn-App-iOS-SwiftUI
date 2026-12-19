@@ -38,6 +38,7 @@ struct ContentView: View {
 	@State private var deepLinkedProfileId: UUID?
 	@State private var showFriendRequestsFromNotification = false
 	@State private var friendRequestsNotificationId: UUID?
+	@State private var showYourFeedbackFromNotification = false
 
 	// Global activity popup state
 	@State private var showingGlobalActivityPopup = false
@@ -127,7 +128,12 @@ struct ContentView: View {
 						notificationType: notification.type,
 						onDismiss: {
 							inAppNotificationManager.dismissNotification()
-						}
+						},
+						onTap: notification.type == .feedbackResolved
+							? {
+								inAppNotificationManager.dismissNotification()
+								notificationService.handleNotificationResponse(["type": "feedback_resolved"])
+							} : nil
 					)
 					.padding(.horizontal, 16)
 					.padding(.top, 8)
@@ -271,6 +277,18 @@ struct ContentView: View {
 				friendRequestsNotificationId = notificationId
 				showFriendRequestsFromNotification = true
 				notificationService.completeFriendRequestNotification(notificationId)
+			}
+		}
+		.task(id: notificationService.pendingFeedbackNotification) {
+			if let notificationId = notificationService.pendingFeedbackNotification {
+				showingGlobalActivityPopup = false
+				showYourFeedbackFromNotification = true
+				notificationService.completeFeedbackNotification(notificationId)
+			}
+		}
+		.fullScreenCover(isPresented: $showYourFeedbackFromNotification) {
+			NavigationStack {
+				YourFeedbackView()
 			}
 		}
 		.task(id: notificationService.pendingActivityNotification) {

@@ -24,6 +24,13 @@ final class MockAPIService: IAPIService, @unchecked Sendable {
 	func fetchData<T>(from url: URL, parameters: [String: String]? = nil)
 		async throws -> T where T: Decodable
 	{
+		// FeedbackHistoryService: the signed-in user's own feedback
+		#if DEBUG
+			if url.absoluteString == APIService.baseURL + "feedback/mine" {
+				return MyFeedbackDTO.samples as! T
+			}
+		#endif
+
 		/// FeedViewModel.swift:
 
 		// fetchActivitiesForUser():
@@ -583,11 +590,8 @@ final class MockAPIService: IAPIService, @unchecked Sendable {
 			// Mock successful feedback submission
 			if T.self == FeedbackSubmissionDTO.self {
 				print("Mocking successful feedback submission")
-				return FetchFeedbackSubmissionDTO(
-					type: .FEATURE_REQUEST,
-					fromUserId: UUID(),
-					message: "Test feedback"
-				) as! U?
+				// The caller decodes a FeedbackSubmissionDTO; force-casting a different DTO crashed mock mode
+				return object as? U
 			}
 		}
 

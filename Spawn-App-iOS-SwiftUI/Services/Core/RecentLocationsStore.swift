@@ -41,16 +41,50 @@ enum RecentLocationsStore {
 		defaults.set(data, forKey: key(for: userId))
 	}
 
+	/// What the location step lists: the places picked on this device, then (to fill the list for people who
+	/// haven't picked anything since updating) the places of activities this user created, newest first.
+	/// Never anything that wasn't chosen by this user.
+	static func recents(
+		userId: UUID?, activities: [FullFeedActivityDTO],
+		defaults: UserDefaults = .standard
+	) -> [LocationDTO] {
+		var result = load(userId: userId, defaults: defaults)
+		guard let userId else { return result }
+
+		let ownPlaces =
+			activities
+			.filter { $0.creatorUser.id == userId && $0.location != nil }
+			.sorted { ($0.createdAt ?? $0.startTime ?? .distantPast) > ($1.createdAt ?? $1.startTime ?? .distantPast) }
+			.compactMap(\.location)
+
+		for place in ownPlaces where result.count < maxCount {
+			result = appendedIfNew(place, to: result)
+		}
+		return result
+	}
+
+	/// Adds `location` at the end unless the list already has that place.
+	static func appendedIfNew(_ location: LocationDTO, to existing: [LocationDTO]) -> [LocationDTO] {
+		let name = location.name.trimmingCharacters(in: .whitespacesAndNewlines)
+		guard !name.isEmpty, location.latitude.isFinite, location.longitude.isFinite else { return existing }
+		guard !existing.contains(where: { isSamePlace($0, location, name: name) }) else { return existing }
+		var picked = location
+		picked.name = name
+		return existing + [picked]
+	}
+
+	private static func isSamePlace(_ other: LocationDTO, _ location: LocationDTO, name: String) -> Bool {
+		if other.name.caseInsensitiveCompare(name) == .orderedSame { return true }
+		let here = CLLocation(latitude: location.latitude, longitude: location.longitude)
+		let there = CLLocation(latitude: other.latitude, longitude: other.longitude)
+		return here.distance(from: there) <= samePlaceMeters
+	}
+
 	static func merged(_ location: LocationDTO, into existing: [LocationDTO]) -> [LocationDTO] {
 		let name = location.name.trimmingCharacters(in: .whitespacesAndNewlines)
 		guard !name.isEmpty, location.latitude.isFinite, location.longitude.isFinite else { return existing }
 
-		let here = CLLocation(latitude: location.latitude, longitude: location.longitude)
-		let others = existing.filter { other in
-			if other.name.caseInsensitiveCompare(name) == .orderedSame { return false }
-			let there = CLLocation(latitude: other.latitude, longitude: other.longitude)
-			return here.distance(from: there) > samePlaceMeters
-		}
+		let others = existing.filter { !isSamePlace($0, location, name: name) }
 		var picked = location
 		picked.name = name
 		return Array(([picked] + others).prefix(maxCount))

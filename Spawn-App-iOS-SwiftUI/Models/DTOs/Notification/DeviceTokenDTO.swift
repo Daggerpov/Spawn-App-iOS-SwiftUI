@@ -10,4 +10,10 @@ struct DeviceTokenDTO: Codable, Sendable {
 
 	/// The user ID associated with this device token
 	let userId: UUID
+
+	/// Features this app version supports. The server holds back pushes that need one (e.g. "feedback resolved"
+	/// needs `feedback_history`) until a device reports it, so every registration repeats the full list.
+	var features: [String]? = DeviceTokenDTO.supportedFeatures
+
+	static let supportedFeatures = ["feedback_history"]
 }

@@ -20,15 +20,3 @@ struct LocationDTO: Identifiable, Codable, Equatable, Sendable {
 		self.longitude = longitude
 	}
 }
-
-extension LocationDTO {
-	static let goldsGym = LocationDTO(
-		id: UUID(), name: "Gold's Gym", latitude: 49.26629781435629,
-		longitude: -123.24236920903301)
-	static let amsNest = LocationDTO(
-		id: UUID(), name: "AMS Nest", latitude: 49.26672332535917,
-		longitude: -123.2500705312989)
-	static let ikbLibrary = LocationDTO(
-		id: UUID(), name: "IKB Library", latitude: 49.26764036247616,
-		longitude: -123.25272383355049)
-}
