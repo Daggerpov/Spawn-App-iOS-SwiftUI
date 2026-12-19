@@ -1,11 +1,18 @@
+require "tmpdir"
+require "shellwords"
+
 # App Store releases through the App Store Connect API.
 #
 # Setup (once per machine): create an App Store Connect API key (App Manager role),
 # save it to ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8, and export:
 #   ASC_KEY_ID=<key id>  ASC_ISSUER_ID=<issuer id>
 #
-# Needs fastlane whose xcodeproj gem understands Xcode 16 synchronized folders (xcodeproj >= 1.25),
-# and an Xcode account signed in with access to cloud-managed distribution signing.
+# Needs fastlane whose xcodeproj gem understands Xcode 16 synchronized folders (xcodeproj >= 1.25).
+#
+# Signing: with RELEASE_SIGNING_DIR set (folder with ensure_signing.sh + export_ipa.sh, on Daniel's Mac
+# ~/.claude/skills/ios-release-signing), the archive is made with the API key and exported with a local Apple
+# Distribution certificate and API-managed App Store profiles, so no Xcode Apple ID session is needed.
+# Without it, export falls back to the Xcode account's cloud-managed distribution signing.
 #
 # Usage:
 #   fastlane release version:2.3                     # bump, build, upload, submit for review
@@ -45,16 +52,35 @@ platform :ios do
     build_number = latest_testflight_build_number(api_key: api_key, version: version, initial_build_number: 0) + 1
     set_project_versions(version, build_number)
 
-    build_app(
-      project: "Spawn-App-iOS-SwiftUI.xcodeproj",
-      scheme: "Spawn-App-iOS-SwiftUI",
-      configuration: "Release",
-      export_method: "app-store",
-      export_options: { signingStyle: "automatic", teamID: "GUW483PXY6" },
-      xcargs: "-allowProvisioningUpdates",
-      # Export needs it too, so Xcode's signed-in account can use cloud-managed distribution signing
-      export_xcargs: "-allowProvisioningUpdates"
-    )
+    signing_dir = ENV["RELEASE_SIGNING_DIR"].to_s
+    if signing_dir.empty?
+      build_app(
+        project: "Spawn-App-iOS-SwiftUI.xcodeproj",
+        scheme: "Spawn-App-iOS-SwiftUI",
+        configuration: "Release",
+        export_method: "app-store",
+        export_options: { signingStyle: "automatic", teamID: "GUW483PXY6" },
+        xcargs: "-allowProvisioningUpdates",
+        # Export needs it too, so Xcode's signed-in account can use cloud-managed distribution signing
+        export_xcargs: "-allowProvisioningUpdates"
+      )
+    else
+      out_dir = File.join(Dir.tmpdir, "spawn-release-#{version}-#{build_number}")
+      archive = File.join(out_dir, "Spawn-App-iOS-SwiftUI.xcarchive")
+      auth_flags = sh(File.join(signing_dir, "ensure_signing.sh"), log: false).strip.lines.last.strip
+      build_app(
+        project: "Spawn-App-iOS-SwiftUI.xcodeproj",
+        scheme: "Spawn-App-iOS-SwiftUI",
+        configuration: "Release",
+        archive_path: archive,
+        skip_package_ipa: true,
+        xcargs: auth_flags
+      )
+      ipa = sh("#{File.join(signing_dir, "export_ipa.sh").shellescape} #{archive.shellescape} #{File.join(out_dir, "export").shellescape}")
+            .strip.lines.last.strip
+      UI.user_error!("export produced no .ipa") unless ipa.end_with?(".ipa") && File.exist?(ipa)
+      lane_context[SharedValues::IPA_OUTPUT_PATH] = ipa
+    end
     build_number
   end
 
